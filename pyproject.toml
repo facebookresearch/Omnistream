@@ -46,7 +46,7 @@ train = [
     "omnistream[eval]",
     "ms-swift==4.3.2",
     "deepspeed==0.19.2",
-    "datasets==4.8.4",
+    "datasets==5.0.1",
     "modelscope==1.38.0",
     "trl==0.19.1",
     "timm==1.0.20",
