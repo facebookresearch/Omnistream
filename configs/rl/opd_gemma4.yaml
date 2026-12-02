@@ -1,0 +1,89 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# Cross-tokenizer on-policy distillation (OPD) for Gemma-4-E4B-it (paper row "VSFT + OPD" = cycle 1; prompt
+# files opd_cycle_<n>.jsonl in the Qwen3-Omni OPD prompt dir, each cycle starting from the previous cycle's update/adapter;
+# `python -m rl.run --config <this file> --cycle N` submits three chained jobs via rl/slurm/submit_opd.sh; or one 1-node
+# job per cycle via rl/slurm/opd_cycle_1node.sbatch).
+# Student = Gemma-4-E4B-it + the Gemma VSFT adapter (model.sft_checkpoint, the swift checkpoint or a copy of its adapter
+# files; LoRA r16/alpha32 on language-model q/k/v/o/gate/up/down).
+# Teacher = Qwen3-Omni-30B-A3B-Thinking base model, frozen, scoring the student's ANSWER text after an empty
+# think block (enable_thinking=false), re-tokenized with the Qwen tokenizer; teacher log-probs are mapped
+# back to Gemma tokens by common character-boundary chunks (rl/teacher/xtok_align.py, equal share of each
+# chunk's teacher-minus-student log-ratio). Loss = losses.opd_objective (token clipped surrogate,
+# advantage clamp(teacher - old, +-5)) + 0.05 x k3 KL to the SFT adapter (exact every cycle: 2nd PEFT
+# adapter). Hyper-parameters = opd_qwen3_omni.yaml (LR 1e-5, eff batch 32,
+# 2 candidates, pure sampling T=1/top_p=1/top_k=0, 1 epoch). Student max_new_tokens 256 = Gemma evaluation cap.
+# model.family gemma4 selects the *_gemma.sbatch stages of rl/slurm/submit_opd.sh.
+schema_version: 1
+name: gemma4_opd
+seed: 1337
+
+model:
+  family: gemma4
+  base_path: ${OMNISTREAM_STORAGE}/models/gemma-4-E4B-it
+  # The Gemma VSFT LoRA adapter; point this at your run.
+  sft_checkpoint: ${OMNISTREAM_WORKSPACE}/adapters/vsft_gemma4
+  reference_mode: adapter
+  attn_implementation: sdpa
+
+# Student prompt encoding = Gemma evaluation route (eval/harness.py explicit-audio path). 45 frames = task-eval
+# FPS_MAX_FRAMES and the swift SFT trainer's; OOM fallback halves frames down to min_frames.
+student:
+  max_frames: 45
+  min_frames: 8
+  max_sequence_length: 16384
+  stop_token_ids: [1, 106, 50]
+
+data:
+  max_sequence_length: 16384
+
+# Teacher (Qwen route) media: Qwen task-eval settings (FPS 2, 45 frames, audio in video).
+media:
+  use_audio_in_video: true
+  fps: 2.0
+  max_frames: 45
+  video_min_pixels: 25088
+  video_max_pixels: 100352
+
+rollout:
+  candidates: 2
+  temperature: 1.0
+  top_p: 1.0
+  top_k: 0
+  max_new_tokens: 256
+
+train:
+  clip_epsilon: 0.2
+  kl_coefficient: 0.05
+  learning_rate: 1.0e-5
+  weight_decay: 0.0
+  warmup_ratio: 0.05
+  epochs: 1
+  max_steps: null
+  bf16: true
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+  effective_batch_size: 32
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.0
+    target_modules: '^model\.language_model\.layers\.[0-9]+\.(self_attn\.(q|k|v|o)_proj|mlp\.(gate|up|down)_proj)$'
+
+opd:
+  advantage_clip: 5.0
+  teacher:
+    base_path: ${OMNISTREAM_STORAGE}/models/Qwen3-Omni-30B-A3B-Thinking
+    enable_thinking: false
+    device_map: auto
+    attn_implementation: sdpa
+
+distributed:
+  rollout_gpus_per_worker: 1
+  teacher_gpus_per_worker: 2
+  update_nodes: 1
+  gpus_per_node: 8

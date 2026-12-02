@@ -1,0 +1,17 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# SFT of Qwen3-Omni-30B-A3B-Instruct on the reference answers of the full collection (configs/sft/recipe.yaml):
+# the same rows and schedule as VSFT, every target the verified reference (no model or judge calls).
+#   python -m sft.targets --config configs/sft/sft_qwen3_omni.yaml
+#   python -m sft.mixture --config configs/sft/sft_qwen3_omni.yaml
+#   python -m sft.train   --config configs/sft/sft_qwen3_omni.yaml
+inherit: ../backbones/qwen3_omni.yaml
+include: [recipe.yaml]
+recipe: sft
+
+targets:
+  mode: reference

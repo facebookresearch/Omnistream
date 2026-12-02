@@ -1,0 +1,6 @@
+An expert watched a video of a person doing a task and said this about it:
+"{comment}"
+Rewrite it as ONE short remark (at most 25 words) that a real-time assistant says directly TO that person at this
+moment: address them as "you", present tense, keep only facts the comment states about what the person is doing or
+should do, add nothing. If the comment has nothing the person could see or act on, reply {{"ok": false}}.
+Reply with JSON only: {{"ok": true, "remark": "..."}}

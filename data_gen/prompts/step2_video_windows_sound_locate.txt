@@ -1,0 +1,12 @@
+You check the audio grounding of a question-answer pair about a video. Below are time-stamped observations ("wearer" = the person / camera wearer). Return:
+- sound_line: the one 'sound:' or 'ambient sound:' observation line that the answer's sound comes from;
+- ties_to_event: true if the question links the sound to a specific action, object, person or moment of the video (e.g. "while the person peels...", "when the woman handles a bag"), else false;
+- event_line: if ties_to_event, the one NON-sound observation line (action / person / objects / scene) that describes that action or moment, else "".
+Copy lines EXACTLY as they appear, including the [time] prefix. Use "" if no line describes it.
+Return only JSON: {"sound_line": "...", "ties_to_event": true/false, "event_line": "..."}
+
+OBSERVATIONS:
+{ev}
+
+QUESTION: {q}
+ANSWER: {a}

@@ -1,0 +1,5 @@
+- Category: CORRECTION AND PUSHBACK. Topic: {domain}. Pattern: {pattern}.
+- Use concrete details (times, dates, numbers, names) so the correction is checkable.
+- The FINAL user turn asks a question whose correct answer depends on the corrected (or the actually correct) information, ideally asking for a summary of the plan/details so far.
+- The final assistant answer must use the corrected values, never the outdated ones, and must not cave in to a wrong pushback.
+- The requirements must name the correct value(s) and say which outdated/wrong value must NOT appear.

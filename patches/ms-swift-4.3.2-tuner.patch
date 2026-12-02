@@ -1,0 +1,42 @@
+--- a/swift/pipelines/train/tuner.py
++++ b/swift/pipelines/train/tuner.py
+@@ -1,3 +1,4 @@
++import os
+ # Copyright (c) ModelScope Contributors. All rights reserved.
+ import inspect
+ import torch
+@@ -92,6 +93,12 @@
+     """Replace all-linear to actual modules"""
+     if isinstance(args.target_modules, str):
+         return args.target_modules
++    # A single element that starts with ^ is a hand-written regex, not a module name. PEFT only
++    # treats target_modules as a regex when it is a bare string, so unwrap it here. Needed because
++    # swifts own all-linear expansion drops the MoE expert MLPs on Qwen3-Omni-30B-A3B: it yields
++    # q/k/v/o only, which would silently turn an all-linear LoRA into attention-only LoRA.
++    if len(args.target_modules) == 1 and args.target_modules[0].startswith(chr(94)):
++        return args.target_modules[0]
+     target_modules = args.target_modules.copy()
+     if 'all-linear' in target_modules:
+         if model.model_meta.is_multimodal:
+@@ -363,6 +370,21 @@
+                 else:
+                     model = prepare_adapter(
+                         args, model, template=template, train_dataset=train_dataset, task_type=task_type)
++                    # SWIFT_INIT_LORA_STATE=<dir> copies the tensors of an existing
++                    # swift-layout LoRA (same r / targets) into the fresh adapter, so training continues from it.
++                    # Bypasses from_pretrained, whose transformers-v5 weight conversion crashes on target_parameters
++                    # adapters. Unset = unchanged behaviour.
++                    _init_lora = os.environ.get('SWIFT_INIT_LORA_STATE')
++                    if _init_lora:
++                        from peft import set_peft_model_state_dict
++                        from safetensors.torch import load_file
++                        _sd = load_file(os.path.join(_init_lora, 'adapter_model.safetensors'))
++                        _res = set_peft_model_state_dict(model, _sd, adapter_name='default')
++                        _unexp = list(getattr(_res, 'unexpected_keys', []) or [])
++                        _miss = [k for k in (getattr(_res, 'missing_keys', []) or []) if 'lora_' in k]
++                        if _unexp or _miss:
++                            raise RuntimeError(f'SWIFT_INIT_LORA_STATE: unexpected {_unexp[:3]} missing {_miss[:3]}')
++                        logger.info(f'SWIFT_INIT_LORA_STATE: loaded {len(_sd)} tensors from {_init_lora}')
+             # fix bug: Attempting to unscale FP16 gradients.
+             #   peft: https://github.com/huggingface/peft/issues/1249
+             for p in model.parameters():

@@ -1,0 +1,22 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# VSFT of Gemma-4-E4B-it on the full collection (configs/sft/recipe.yaml):
+#   python -m sft.targets --config configs/sft/vsft_gemma4.yaml   # verified own answers
+#   python -m sft.mixture --config configs/sft/vsft_gemma4.yaml   # training file
+#   python -m sft.train   --config configs/sft/vsft_gemma4.yaml   # LoRA training
+inherit: ../backbones/gemma4.yaml
+include: [recipe.yaml]
+recipe: vsft
+epochs: 0.5                       # paper Appendix: Gemma-4 trains for half an epoch
+
+llm:
+  # The frozen backbone behind vLLM's OpenAI server; the served model name defaults to `model:`. Gemma-4 has no
+  # audio-in-video path: each clip's soundtrack is sent as explicit <= 30 s audio blocks (sft/mixture.py).
+  policy:
+    base_url: http://localhost:8010/v1
+    extra_body:
+      media_io_kwargs: {video: {fps: 2, num_frames: 45}}

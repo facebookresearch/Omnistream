@@ -1,0 +1,9 @@
+In a recorded meeting, one participant said: "{text}"
+Context just before: {ctx}
+
+Write ONE natural spoken question, as if asked by someone watching the meeting, that asks WHO said or
+suggested this. It must be specific enough that only this utterance matches, paraphrase it (do not quote
+more than 4 words verbatim), and must not contain any person's name or job role.
+Good: "Who suggested making the remote control curved?"  "Who said they were allergic to cats?"
+If the line is too generic (filler, agreement, a question back), reply {{"ok": false}}.
+Reply with JSON only: {{"ok": true|false, "question": "..."}}

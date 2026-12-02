@@ -1,0 +1,24 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# Qwen3-Omni-30B-A3B-Instruct. LoRA on attention and on the experts of every MoE layer, trained with
+# ms-swift 4.3.2 plus the patches in patches/ (worker: sft/backbones/qwen3_omni/worker.sh).
+backbone: qwen3_omni
+model: ${OMNISTREAM_STORAGE}/models/Qwen3-Omni-30B-A3B-Instruct
+model_type: qwen3_omni_moe
+lora:
+  rank: 16
+  alpha: 32
+  dropout: 0.0
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+  target_parameters: [experts]   # expanded by the worker to layers.N.mlp.experts.{gate_up_proj,down_proj}
+optim:
+  lr: 2.0e-4
+  grad_accum: 8
+max_length: 16384
+save_steps: 54
+video: {fps: 2, max_frames: 45, min_frames: 4, max_pixels: 100352, use_audio_in_video: true}
+resources: {nodes: 2, gpus_per_node: 8}

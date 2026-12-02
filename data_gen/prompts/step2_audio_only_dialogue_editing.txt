@@ -1,0 +1,5 @@
+- Category: TEXT EDITING BY VOICE. Topic: {domain}. The user wants {draft}.
+- Turn 1: the user asks the assistant to draft it, giving the key details (names, date, time, place). The assistant replies with the full draft (2 to 5 sentences).
+- Following turns: the user asks for revisions, one or two per turn, drawn from: {edits}. Each assistant reply gives the full revised text.
+- The FINAL user turn either asks for one last small change and the final version, or asks to read back the final version. The final assistant answer is the complete final text with ALL accumulated edits applied (earlier edits must not be lost), optionally preceded by one short lead-in sentence.
+- The requirements list the specific accumulated edits that must be visible in the final text.

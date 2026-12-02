@@ -1,0 +1,4 @@
+Verified facts about a video stream (times are seconds relative to the alert moment = 0):
+{facts}
+At time {t_req:+.1f} the user asked: "{request}". Does the requested action clearly START at time 0 (within about 2
+seconds) and NOT happen anywhere before {t_req:+.1f}? Reply with JSON only: {{"starts_at_0": true|false, "before_request": true|false}}

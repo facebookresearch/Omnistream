@@ -1,0 +1,5 @@
+- Category: INSTRUCTION RETENTION. Topic: {domain}.
+- In the FIRST user turn the user sets this standing rule for the whole conversation: {pattern}. Every assistant turn must obey it.
+- Middle turns move the topic along naturally (new sub-questions, small tangents) without restating the rule.
+- The final user turn asks for something where obeying the rule takes care (e.g. a summary, a recommendation, a comparison or a plan) without reminding the assistant of the rule.
+- The requirements must include the standing rule(s) and the key content the final answer needs.

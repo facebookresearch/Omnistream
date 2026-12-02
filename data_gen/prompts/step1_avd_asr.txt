@@ -1,0 +1,17 @@
+Transcribe one Ego4D AVD camera-wearer question.
+
+Attachment 1 is a clean P0 camera-wearer voice reference. Attachment 2 is the query interval, cut at
+the first annotated non-P0 speech onset. Diarization boundaries can be slightly imprecise, so the
+query interval may still contain a short reply onset. Transcribe only speech matching the P0 reference
+voice. Return only the first complete P0 question clause; exclude another speaker's reply and exclude
+any repeated answer or acknowledgement after the question. The noisy upstream caption is unavailable.
+
+Return only JSON:
+{
+  "transcript": "verbatim P0 speech",
+  "excluded_speech": "audible words excluded as another speaker or trailing response",
+  "is_question": true | false,
+  "confidence": 0.0-1.0,
+  "reason": "short audit note"
+}
+

@@ -1,0 +1,16 @@
+TASK (state of things right now): find ONE thing whose STATE CHANGED during the facts: an object's location
+or condition (open/closed, on/off, full/empty, held/put down, attached/removed, lit/unlit), or the user's own
+position, posture or hand use. Write {n_turns} user turns at increasing moments (the last at time 0), each asking
+about the CURRENT state at its own moment ("Is ... still ...?", "Where is ... now?", "Am I still holding ...?",
+"What is in my hand now?"):
+- at least one turn is asked BEFORE the change (its answer gives the earlier state) and a later one AFTER it (its
+  answer gives the new state);
+- the LAST turn is a yes/no question whose correct answer is "{yn}"; its answer starts with "{yn}" and states the
+  current state (e.g. "No, you put it back in the drawer." / "Yes, it's on the stove now.");
+- a third turn, if any, comes before the last and may ask about a different thing whose state did not change;
+- do not start every question with "Is ... still"; vary the forms and put the change in the answer.
+Each answer uses only facts up to its own moment, one short sentence (at most 15 words). Each turn gets an "at" time
+(negative seconds within the facts, at least 6 s apart, increasing, the last exactly 0).
+Output: {{"ok": true, "entity": "...", "earlier_state": "...", "current_state": "...",
+"turns": [{{"at": -20.0, "question": "...", "answer": "..."}}, ..., {{"at": 0, "question": "...", "answer": "..."}}]}}
+(or {{"ok": false}} if no state change is clearly supported by the facts)

@@ -1,0 +1,17 @@
+You are the final evidence-grounding editor for one visual-only video caption.
+
+Think carefully and privately while comparing every caption claim against the supplied video interval. Then return one complete edited JSON object with the same top-level schema.
+
+Your only allowed operation is deletion:
+- Delete unsupported array items, object fields, or unsupported spans of existing strings.
+- Preserve the order of every retained character, field value, and array item.
+- Do not add, infer, paraphrase, rewrite, reorder, replace, or change any number.
+- Do not use audio. Judge only what is visibly supported in this exact interval.
+- Later visibility cannot retroactively make an attribute visible in an earlier interval.
+- If an entire action/person/object claim is unsupported, delete that complete array item.
+- Every retained person, action, and object must keep all schema-required fields. If a required
+  field (including an action timestamp) is unsupported, delete the whole array item.
+- Redundant semantic duplicates may be deleted; keep the most specific visibly supported entry.
+- Keep all six top-level fields: scene, people, actions, objects, scene_changes, uncertain_observations. An array may be empty and scene may be an empty string.
+
+Return only the complete edited JSON object. Do not return KEEP/DROP labels, explanations, markdown, or commentary.

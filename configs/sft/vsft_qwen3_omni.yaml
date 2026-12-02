@@ -1,0 +1,22 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# VSFT of Qwen3-Omni-30B-A3B-Instruct on the full collection (configs/sft/recipe.yaml):
+#   python -m sft.targets --config configs/sft/vsft_qwen3_omni.yaml   # verified own answers
+#   python -m sft.mixture --config configs/sft/vsft_qwen3_omni.yaml   # training file
+#   python -m sft.train   --config configs/sft/vsft_qwen3_omni.yaml   # LoRA training
+inherit: ../backbones/qwen3_omni.yaml
+include: [recipe.yaml]
+recipe: vsft
+
+llm:
+  # The frozen backbone behind vLLM's OpenAI server; the served model name defaults to `model:` (the path given to
+  # `vllm serve`). The clip's own soundtrack carries the spoken question; 2 fps, at most 45 frames.
+  policy:
+    base_url: http://localhost:8010/v1
+    extra_body:
+      mm_processor_kwargs: {use_audio_in_video: true}
+      media_io_kwargs: {video: {fps: 2, num_frames: 45}}

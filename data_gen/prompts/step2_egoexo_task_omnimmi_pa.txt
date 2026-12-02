@@ -1,0 +1,6 @@
+TASK (proactive alerting): the user's request is spoken at time 0 and the facts continue AFTER it
+(positive times). Pick ONE clearly visible action of the user that STARTS at least 8 seconds after time 0 and does
+NOT happen in any fact at or before time 0. Write the spoken request asking the assistant to tell the user when it
+happens (e.g. "Let me know once I ..."), paraphrasing the fact, and the alert the assistant says at the moment it
+happens ("You just ...", one short sentence).
+Output: {{"ok": true, "request": "...", "action_start": <seconds after time 0 when the action starts>, "alert": "..."}} (or {{"ok": false}})

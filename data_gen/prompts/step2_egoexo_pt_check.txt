@@ -1,0 +1,2 @@
+A user wearing smart glasses says this out loud to themselves while doing something: "{u}"
+Is this a request or question that the assistant should answer? Reply with JSON only: {{"needs_reply": true|false}}

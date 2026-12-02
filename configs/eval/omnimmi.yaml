@@ -1,0 +1,26 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# OmniMMI: streaming multimodal interaction, all six tasks generated (1,400 conversations, 6,074 turns);
+# the score pools the SG, MD and SI turns (1,690). Predicted history.
+# Manifest: `python -m eval.benchmarks.prepare --benchmark omnimmi`. Metric: Grader B turn accuracy (SG+MD+SI).
+inherit: defaults.yaml
+benchmark: omnimmi
+protocol: streaming
+manifest: ${OMNISTREAM_WORKSPACE}/benchmarks/omnimmi/omnimmi.jsonl
+media_cache: ${OMNISTREAM_WORKSPACE}/benchmarks/streaming_media_cache
+expected: {conversations: 1400, turns: 6074}
+judge: stream
+metric:
+  namespace: judge_b_gptoss20b_indomain_semantic_accuracy
+  unit: turns
+  expected: 1690
+  aggregation: turn accuracy pooled over SG + MD + SI (micro, not a macro-average); AP / PA / PT reported natively
+backbone_env:
+  nemotron:
+    # OmniMMI clips run 15-35 min: vLLM's native audio-in-video path rejects >600 s tracks, so the audio goes
+    # in as an explicit 16 kHz block (last 600 s).
+    NEMOTRON_AIV_MODE: explicit

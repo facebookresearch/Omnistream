@@ -1,0 +1,1 @@
+The question is fixed: "{q}" Write the answer: 3-5 sentences covering the setting, what the person does in order, and the key objects. Mention a sound only if a 'sound:' line states it.

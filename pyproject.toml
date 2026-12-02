@@ -1,0 +1,71 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnistream"
+version = "0.1.0"
+description = "Data synthesis, training and evaluation code for OmniStream (Learning Transferable Interaction Capabilities in Omni-modal LLMs)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["PyYAML==6.0.3"]
+
+[project.optional-dependencies]
+# Evaluation and judge serving (tested with Python 3.10 and the CUDA 13.0 builds of torch).
+eval = [
+    "torch==2.11.0",
+    "torchaudio==2.11.0",
+    "torchvision==0.26.0",
+    "transformers==5.12.1",
+    "vllm==0.24.0",
+    "accelerate==1.14.0",
+    "peft==0.19.1",
+    "safetensors==0.8.0",
+    "qwen-omni-utils==0.0.9",
+    "decord==0.6.0",
+    "av==17.1.0",
+    "librosa==0.11.0",
+    "soundfile==0.14.0",
+    "imageio-ffmpeg==0.6.0",
+    "numpy==2.2.6",
+    "scipy==1.15.3",
+    "einops==0.8.2",
+    "sentencepiece==0.2.1",
+    "tiktoken==0.13.0",
+    "openai==2.44.0",
+    "PyYAML==6.0.3",
+    "requests",
+    "tqdm",
+]
+# Data generation uses the evaluation stack (vLLM endpoints, media tools).
+data = ["omnistream[eval]"]
+# Training (SFT / VSFT / GRPO / OPD). ms-swift and deepspeed are also installed, patched, into
+# ${OMNISTREAM_SWIFT_SITE} (see patches/README.md); the training launchers put that site first on PYTHONPATH.
+train = [
+    "omnistream[eval]",
+    "ms-swift==4.3.2",
+    "deepspeed==0.19.2",
+    "datasets==4.8.4",
+    "modelscope==1.38.0",
+    "trl==0.19.1",
+    "timm==1.0.20",
+    "open_clip_torch==3.3.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["omnistream*", "data_gen*", "sft*", "rl*", "eval*"]
+
+[tool.setuptools.package-data]
+data_gen = ["prompts/*.txt", "splits/*.json", "splits/*.jsonl"]
+
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

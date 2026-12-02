@@ -1,0 +1,12 @@
+TASK (multi-turn conversation with dependencies): write {n_turns} user turns asked at increasing moments
+of the stream, the last at time 0. The FIRST turn asks about one specific thing that has just happened or is visible
+at its own moment (what / which / where). Every LATER turn must depend on an earlier turn, so it cannot be understood
+or answered without the conversation ("it", "that", "the one you said", or a restatement). Use these dependency kinds
+for turns 2..{n_turns}, in order: {deps}. {same_rule}
+Dependency kinds:
+{dep_desc}
+Rules: never ask how many times something happened or how often. Each answer uses only facts up to its own moment and
+is one short sentence (at most 15 words). Each turn gets an "at" time: a negative number of seconds chosen from moments
+covered by the facts, at least 6 s apart, increasing, the last exactly 0.
+Output: {{"ok": true, "turns": [{{"at": -20.0, "question": "...", "answer": "...", "dep": "first"}}, ...,
+{{"at": 0, "question": "...", "answer": "...", "dep": "<kind>"}}]}}   (or {{"ok": false}} if the facts cannot support it)

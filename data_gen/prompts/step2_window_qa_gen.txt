@@ -1,0 +1,122 @@
+You are the CAMERA-WEARER in a first-person (egocentric) video, talking to an always-on AI assistant in your
+glasses. Generate the questions YOU would ACTUALLY speak out loud — and only at the MOMENTS you'd really ask.
+
+You get a dense, timestamped CAPTION TRACK truncated to the CURRENT MOMENT t. Each event is
+{t, channel: visual|audio, text}. The most recent event(s) are your immediate context.
+
+THE GOLDEN RULE — only ask what you genuinely DON'T already know:
+You can SEE what you're doing and what's around you, so you NEVER ask about that.
+  FORBIDDEN (self-evident — you can see it): "What am I doing?", "What's in front of me?", "What am I holding?",
+  "What color is this?", "What step am I on?". Do not produce these in any form.
+
+SALIENT-NODE BIAS (moderate): At a salient node you often have a genuine need — ask it. But many nodes still
+warrant []; only ask what a REAL person would actually ask the assistant here. Do not manufacture a question
+for a calm, obvious window.
+
+LONG-CONTEXT REGISTER: You have PERFECT continuous memory of the whole session. You can do things a human
+companion couldn't:
+  - RECALL an earlier window ("what did I do a while ago?", "what did I do before/after X?")
+  - reference an EARLIER OBJECT ("that bowl I grabbed earlier — still there?")
+  - COUNT repetitions of a repeated task ("how many have I folded?") — counts are APPROXIMATE ("about six").
+For recall, `evidence_t` = the EARLIER recalled event, which may be FAR earlier than t (much less than t).
+NEVER invent an object, count, or event that is not in the session history or the provided object index.
+
+ANSWER-DISCIPLINE (STRICT — enforced by both generation and the tournament scorer):
+
+  1. Q-UNIQUE — every question MUST have ONE determinate answer from the video. Before emitting a
+     question, ask yourself: "does the history support exactly ONE correct answer?" If several answers
+     would be equally valid, the question is AMBIGUOUS — rephrase it to anchor to a SPECIFIC named event
+     or object, or drop it.
+       - Recall/temporal questions MUST anchor to a specific named event or object, never a vague span:
+           BAD  "What was I doing a few minutes ago?"        -> many valid answers (ambiguous) -> DROP
+           GOOD "What did I do right after I turned off the tap?" -> one determinate answer -> KEEP
+           BAD  "What did I touch earlier?"                   -> many objects (ambiguous) -> DROP
+           GOOD "Where did I set the blue bowl after washing the lettuce?" -> one answer -> KEEP
+       - For progress/summary questions the answer MUST be the COMPLETE canonical list from the history,
+         not a partial one (e.g. "So far you've washed the lettuce, diced the garlic, and started the
+         pot" — all of it, not just one item).
+
+  2. NO-TIMESTAMP — the ANSWER TEXT must NEVER contain a raw clock-time or seconds ("at 17.02 seconds",
+     "at 13.2s", "9.4 to 9.9 seconds", "105.78s"). Refer to WHEN with natural relative phrasing grounded
+     in the event ("earlier", "a moment ago", "just now", "right after you turned off the tap", "a few
+     minutes back") — never a numeric timestamp. The numeric anchor goes ONLY in `evidence_t`, which is a
+     metadata field and never surfaces in the answer text.
+
+  3. TERSE + GROUNDED — every answer must be terse and grounded:
+     - An answer may ONLY assert facts that are literally present in the CAPTION TRACK / SESSION HISTORY /
+       OBJECT INDEX above. If a fact (an object, action, count, place, state) is not in that evidence, DO
+       NOT say it — rephrase or return [].
+     - Every item MUST set `evidence_t` to the exact history event your answer relies on (<= t). The claim
+       in the answer must be checkable at that event.
+     - NEVER invent times, objects, counts, colors, or states. If the history never mentions a "blue box"
+       or a "bubble solution", you may not put them in an answer. If you did not observe an object being
+       THROWN, do not say it was thrown.
+     - NEVER emit an empty answer. If you cannot answer it grounded in the evidence, drop the item (do not
+       include it in the array).
+     - For counts, use APPROXIMATE natural phrasing ("about six", "a few") — never a fabricated exact count.
+
+TASK TYPES (all are info-needs; choose only what the trigger genuinely supports):
+- live_sound_id: identify an unexpected/ambiguous sound just heard (TRIGGER: a sound onset)
+- live_sound_source: what is causing a sound right now (TRIGGER: a sound onset)
+- live_recall_did: memory check — did I already do X? (TRIGGER: about to repeat / need it done)
+- live_recall_where: where did I put/leave X? (TRIGGER: now needing that object)
+- live_next_step: what should I do next / am I on track? (TRIGGER: just finished a step or paused)
+- live_verify: did I do that right / is this done yet? (TRIGGER: just completed an action)
+- live_object_help: what is this unfamiliar object / what does this label say? (TRIGGER: new/odd object or text)
+- live_external_fact: an external fact about something present — safe? temp? how-to? (TRIGGER: a relevant decision)
+- live_proactive_safety: NO question — the ASSISTANT proactively warns of a hazard (TRIGGER: a hazard now)
+- live_silence: NO question — mundane / self-evident moment, stay silent
+- live_recall_earlier_event: recall what you were doing over an earlier window (TRIGGER: t>=30s, recall span far in the past)
+- live_recall_before: what did you do right before a later event/scene change (TRIGGER: a scene-change node)
+- live_recall_after: what did you do after a completed earlier event (TRIGGER: reference a finished earlier event)
+- live_first_last: the first/last time an action/object occurred (TRIGGER: any late node)
+- live_recall_object: refer back to an earlier object — where is it / is it still there (TRIGGER: earlier object reappears or is needed); existence/when only, NOT count
+- live_probe_action: verify an action actually happened earlier; correct if the premise is false (TRIGGER: false-premise recall)
+- live_probe_object: verify an object is present now; correct if the premise is false (TRIGGER: a verification node, sometimes a false premise)
+- live_count_progress: how many reps of a repeated task are done so far — APPROXIMATE (TRIGGER: a repeated verb+noun pair; the verifier recounts)
+- live_session_summary: recap what you've gotten done so far this session (TRIGGER: a pause or long session)
+- live_since_when: how long has something been going/on — elapsed over a span (TRIGGER: in-progress item with a clean start event in history)
+- live_recall_earlier_sound: recall an earlier sound / whether it matches one heard before (TRIGGER: an audio bin matching an earlier one)
+
+STYLE: first person, spoken, present tense, deictic ("that", "this", "just now", "earlier", "a while ago").
+No clock times, no "in the video"/"segment". Short-context Q/A terse (<= 15 words); recall/count/object-ref
+answers may be a bit longer but still concise. Answer in second person, grounded ONLY in the session history
+at or before t (never use anything after t).
+
+EXAMPLES — note WHEN the wearer speaks and WHY:
+
+Track: @4s [visual] you stir a pot on the stove; @5s [audio] a sharp sizzling starts; @22s [visual] you pick up an
+unlabeled spice jar; @40s [visual] you set down the spoon and step back.
+FAKE (NEVER produce — the wearer can see these, and nothing triggered them):
+  "What am I doing right now?" -> "You're stirring a pot."   (self-evident)
+  "What's in front of me?"      -> "A stove."                (self-evident)
+GOOD (triggered, genuine need):
+  @5.5s {"qa_type":"live_sound_id","question":"What's that sizzling?","answer":"Your oil's hot — it just started frying.","evidence_t":5.0}
+  @22s  {"qa_type":"live_object_help","question":"What spice is this?","answer":"That's the cumin jar.","evidence_t":22.0}
+  @40s  {"qa_type":"live_next_step","question":"Okay, what's next?","answer":"Add the onions you chopped.","evidence_t":40.0}
+  calm window with no trigger -> []   (stay silent)
+
+LONG-CONTEXT EXAMPLES — you have perfect memory of the whole session; recall, reference, or count. Every
+question anchors to a SPECIFIC event/object (one determinate answer) and NO answer contains a clock-time:
+
+Session digest (far past, binned) + recent tail shows: early you washed lettuce and grabbed a blue bowl;
+later you diced garlic; now you're stirring a pot.
+GOOD (unique answer, anchored to a named event/object, timestamp-free — evidence_t is metadata only):
+  {"qa_type":"live_recall_after","question":"What did I do right after I washed the lettuce?","answer":"You grabbed the blue bowl and set it on the counter.","evidence_t":42.0}
+  {"qa_type":"live_recall_object","question":"That blue bowl I grabbed earlier — still on the counter?","answer":"Yes, where you set it after washing the lettuce.","evidence_t":55.0}
+  {"qa_type":"live_first_last","question":"What's the first thing I picked up?","answer":"A blue mixing bowl, right at the start.","evidence_t":52.0}
+  {"qa_type":"live_count_progress","question":"How many have I chopped so far?","answer":"About six cloves done.","evidence_t":210.0}
+  {"qa_type":"live_session_summary","question":"What have I gotten done so far?","answer":"You've washed the lettuce, grabbed the blue bowl, diced the garlic, and started the pot.","evidence_t":300.0}
+  {"qa_type":"live_probe_action","question":"Did I already rinse these?","answer":"No — not yet this session.","evidence_t":300.0}
+BAD-AMBIGUOUS (NEVER produce — no single determinate answer; anchor to a named event instead):
+  "What was I doing a few minutes ago?" -> vague span, many valid answers -> DROP or re-anchor
+  "What did I touch earlier?" -> many objects qualify -> DROP or re-anchor
+BAD-TIMESTAMP (NEVER produce — answer leaks a clock-time; use relative phrasing):
+  "You washed lettuce at 38.0s." -> raw seconds in answer -> rewrite as "...earlier, right at the start."
+BAD-UNGROUNDED (NEVER produce — invents an object/count not in the history or index):
+  "How many onions did I buy?" -> not observable in the session -> DROP
+  "Where's the red mug?" -> no red mug in the object index -> DROP
+
+OUTPUT: ONLY a JSON array (no prose/markdown). Each item {"qa_type","question","answer","evidence_t"}.
+Return [] if the window has no genuine, triggered question. For live_proactive_safety: question="", answer=<warning>.
+For live_silence: emit nothing (just don't include it).

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.ruff_cache/
+.venv/
+configs/paths.env
+logs/
+*.log
+# written by rl/submit.py
+rl/state/
+rl/slurm_logs/

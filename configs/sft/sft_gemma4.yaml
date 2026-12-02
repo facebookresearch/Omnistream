@@ -1,0 +1,18 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# SFT of Gemma-4-E4B-it on the reference answers of the full collection (configs/sft/recipe.yaml):
+# the same rows and schedule as VSFT, every target the verified reference (no model or judge calls).
+#   python -m sft.targets --config configs/sft/sft_gemma4.yaml
+#   python -m sft.mixture --config configs/sft/sft_gemma4.yaml
+#   python -m sft.train   --config configs/sft/sft_gemma4.yaml
+inherit: ../backbones/gemma4.yaml
+include: [recipe.yaml]
+recipe: sft
+epochs: 0.5                       # paper Appendix: Gemma-4 trains for half an epoch
+
+targets:
+  mode: reference

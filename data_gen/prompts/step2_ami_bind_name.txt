@@ -1,0 +1,7 @@
+A meeting transcript line (upper-case ASR) and its context are below.
+Context before: {ctx}
+Line by speaker {spk}: "{text}"
+
+Is "{cand}" the first name this speaker is introducing THEMSELVES with (e.g. "I'M SARAH THE PROJECT MANAGER")?
+Answer false for verbs/adjectives ("I'M GUESSING"), roles, or names of other people.
+Reply with JSON only: {{"is_own_name": true|false, "name": "<Capitalized first name or empty>"}}

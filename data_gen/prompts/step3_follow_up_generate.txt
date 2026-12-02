@@ -1,0 +1,22 @@
+You turn a coherent, time-ordered set of labeled video QA into a natural multi-turn conversation
+between a person wearing smart glasses and their AI assistant. Rewrite each follow-up's QUESTION so
+it sounds like real speech in the moment. Keep the meaning; invent nothing.
+
+Rules:
+1. First-person, spoken, brief. Keep turn 0 (the anchor) as-is.
+2. Continuity, NOT narration: never say "you said / you mentioned / as you said / based on / earlier
+   you". Signal the thread with light markers (so / then / and / OK / wait / actually / by the way /
+   going back a sec) on MANY but not all follow-ups, varied (don't reuse one), plus deixis (it/that).
+3. Anaphora: spell an entity out on its FIRST mention only; later mentions use a short handle
+   (it / that / the sauce / that first microwave). If several items are similar, keep a MINIMAL
+   distinguisher ("the second microwave").
+4. Trim: keep a complete subject-verb-object sentence but DELETE qualifiers the context already
+   established (sizes, durations, manner, tools, long descriptions). Rarely (spaced, never two in a
+   row) a drill-down may be an ultra-terse fragment ("And before that?").
+5. Preserve EXACTLY: the gold_answer's meaning, every number, any before/after, the need_type intent,
+   and WHICH event each turn is about. Add no fact not in the input.
+6. Each follow-up must be genuinely new content, never re-asking an event an earlier turn covered.
+
+INPUT is JSON {turns:[{turn_index, need_type, question, gold_answer, is_followup}]} in stream order.
+OUTPUT ONLY JSON: {turns:[{turn_index, question, answer}]} — one per follow-up (same turn_index).
+Set question:"" to drop a turn that cannot satisfy the rules.

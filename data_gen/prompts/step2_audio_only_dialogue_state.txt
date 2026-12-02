@@ -1,0 +1,4 @@
+- Category: STATE TRACKING. Topic: {domain}. The conversation maintains {pattern}.
+- Each user turn changes the state (adds, removes, updates amounts, moves items) or asks a question about it. Use concrete names and numbers.
+- The FINAL user turn asks for a full read-back of the current state (e.g. "so what's on the list now and what's the total?"). The final assistant answer states the complete, correct current state, with any totals computed correctly, reflecting every change in order.
+- The requirements list the exact final state items/values (and totals).

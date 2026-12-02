@@ -1,0 +1,6 @@
+TASK (multi-turn dependency): write {n_turns} spoken user turns asked at increasing moments, the last
+at time 0. The LAST question must depend on an EARLIER question: it refers back with "that", "it", "right before
+that", "how many times have I done that" etc., so it cannot be understood alone. Each earlier turn gets an "at"
+time (a negative number of seconds, chosen from moments covered by the facts, at least 6 s apart, increasing). Give
+an answer for every turn, each using only facts up to its own moment; only the last answer is used as the target.
+Output: {{"ok": true, "turns": [{{"at": -20.0, "question": "...", "answer": "..."}}, ..., {{"at": 0, "question": "...", "answer": "..."}}]}}

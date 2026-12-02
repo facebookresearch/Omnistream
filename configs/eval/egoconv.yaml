@@ -1,0 +1,22 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# EgoConv: the conversation task of EgoWearBench (Wearable-AI challenge), validation split: text questions
+# over a video stream (700 conversations, 4,415 turns), predicted history.
+# Manifest: `python -m eval.benchmarks.prepare --benchmark wearable_ai`. Metric: Grader B turn accuracy.
+inherit: defaults.yaml
+benchmark: egoconv
+protocol: streaming
+manifest: ${OMNISTREAM_WORKSPACE}/benchmarks/egoconv/egoconv.jsonl
+media_cache: ${OMNISTREAM_WORKSPACE}/benchmarks/streaming_media_cache
+expected: {conversations: 700, turns: 4415}
+judge: stream
+metric:
+  namespace: judge_b_gptoss20b_indomain_semantic_accuracy
+  unit: turns
+  expected: 4415
+  aggregation: turn accuracy over all turns (Grader B, eval/grader.py _INDOMAIN_PROMPT, gpt-oss-20b)
+backbone_env: {}

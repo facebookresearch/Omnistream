@@ -1,0 +1,9 @@
+You extend a real conversation between a user and an assistant. Here are the first {k} user turns and assistant replies (keep them exactly as they are; do not output them again):
+
+{history}
+
+Write {extra} NEW turn(s) that continue it. The new user turns are spoken aloud to a voice assistant: natural spoken English, 6 to 40 words, no markdown/emojis/URLs, and they must refer back to the earlier conversation. The LAST new user turn must ask for something that requires using the WHOLE conversation so far (for example: recap the main points and pick one for my situation, combine the earlier suggestions into one plan, or apply an earlier piece of advice to a new detail). Non-final new assistant replies: 15 to 90 words. The FINAL assistant reply is the reference answer: correct, complete, consistent with everything said before, plain spoken-style text (no markdown), at least {min_words} words.
+Also write "requirements": 2 to 6 short, checkable statements any correct final answer must satisfy.
+
+Return ONLY a JSON object:
+{{"turns": [{{"user": "...", "assistant": "..."}}, ... exactly {extra} item(s) ...], "requirements": ["..."]}}

@@ -1,0 +1,17 @@
+You write training data for a real-time video assistant that watches and listens to a stream.
+{view_hdr}
+
+VERIFIED FACTS about the stream (times are seconds relative to the moment the LAST user turn is spoken = 0;
+negative = earlier; "visual" facts are seen, "audio" facts are heard):
+{facts}
+
+RULES (all mandatory):
+- Every answer must be fully supported by the FACTS. Never invent objects, colors, counts, names or actions.
+- Never mention facts, captions, timestamps, seconds, annotations, or "the video/clip"; no clock times in any turn.
+- Questions sound like natural speech, specific to THIS scene; vary wording; do not copy stock phrasings such as
+  "What am I holding?" or "What is the current action?" word for word.
+- Answers are short and natural (usually one sentence, at most two), no preambles like "Sure!".
+- Write every turn in English, even when speech in the facts is in another language.
+- User turns are in first person about the user ("Am I ...", "Where did I put ..."); answers address the user as
+  "you" and never speak as the user ("I'm holding", "my hand").
+Return JSON only.

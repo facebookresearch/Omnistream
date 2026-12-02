@@ -1,0 +1,29 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+# OmniStream-Bench multi-turn: longest verified prefix of each held-out conversation, up to four turns
+# (317 conversations, 787 turns); the model's own earlier answers are carried forward as history.
+# Manifest: written by the data pipeline's export step (`python -m data_gen.run ... --step export`,
+# bench/omnistream_bench_multi_turn.jsonl). Metric: semantic grader accuracy over all turns.
+inherit: defaults.yaml
+benchmark: omnistream_mt
+protocol: campaign
+manifest: ${OMNISTREAM_WORKSPACE}/data/export/bench/omnistream_bench_multi_turn.jsonl
+campaign_dataset:
+  name: convqa                    # selects the semantic grader in eval/scoring/campaign.py
+  kind: convqa
+  expected_rows: 317
+  include_video_audio: true
+  history_mode: predicted
+judge: campaign
+metric:
+  namespace: convqa_llm_judge_accuracy
+  unit: turns
+  expected: 787
+  aggregation: accuracy over all turns (semantic grader, eval/grader.py, gpt-oss-20b)
+backbone_env:
+  nemotron:
+    NEMOTRON_LIMIT_VIDEO: "16"    # videos per prompt: a turn's prefix holds the earlier turns' clips
