@@ -1,0 +1,4 @@
+TASK (listening question): write ONE question about what can be HEARD in the stream (what was said,
+what made a sound, which sound came first or last, how many times a sound occurred, whether a sound is still going).
+Use ONLY audio facts. The answer is one short sentence.
+Output: {{"ok": true, "question": "...", "answer": "..."}}   (or {{"ok": false}})

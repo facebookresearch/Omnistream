@@ -1,0 +1,89 @@
+# Cross-tokenizer on-policy distillation (OPD) for Nemotron in instruct mode (paper row "VSFT + OPD" = cycle 3).
+# Student = Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16 in INSTRUCT mode (enable_thinking=false, template pre-fills
+# <think></think>) + the Nemotron VSFT adapter (model.sft_checkpoint; LoRA r16/alpha32 on attention, every routed
+# expert up/down, shared expert, Mamba-2 in/out).
+# Teacher = Qwen3-Omni-30B-A3B-Thinking base model, frozen, scoring the student's ANSWER text after an empty think block
+# (enable_thinking=false), re-tokenized with the Qwen tokenizer; teacher log-probs mapped back to Nemotron tokens over
+# common character-boundary chunks (rl/teacher/xtok_align.py; <|im_end|> paired with <|im_end|>).
+# Rollouts: vLLM serving the MERGED policy (student.initial_merged_dir = the merged copy of the SFT run that the
+# evaluation serves, used in cycle 1), the evaluation's instruct requests with pure sampling (T=1/top_p=1/top_k off),
+# 2 candidates, 256 tokens = evaluation cap.
+# Update: HF + PEFT teacher forcing (rl/nemotron/train.py; 4 ranks x 2 GPUs per node), losses.opd_objective +
+# 0.05 x k3 KL to the SFT adapter; PPO-ratio old log-probs = HF cycle-start policy (opd.ratio_old: hf_initial, absorbs
+# the vLLM-merged vs HF-unmerged kernel mismatch); advantages = clamp(teacher - vLLM sampling log-prob, +-5).
+# Hyper-parameters = opd_qwen3_omni.yaml / opd_gemma4.yaml
+# (LR 1e-5, eff batch 32, 2 candidates, 1 epoch, warmup 5%, clip 0.2).
+# Run via `python -m rl.run --config <this file> --cycle N` (rl/slurm/submit_opd.sh; or one 1-node job with
+# rl/slurm/opd_cycle_1node.sbatch), one cycle per call.
+schema_version: 1
+name: nemotron_opd
+seed: 1337
+
+model:
+  family: nemotron_omni
+  base_path: ${OMNISTREAM_STORAGE}/models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16
+  # The Nemotron VSFT LoRA checkpoint (a checkpoint-N dir written by `python -m sft.train --config
+  # configs/sft/vsft_nemotron.yaml`); point this and student.initial_merged_dir (its merged copy) at your run.
+  sft_checkpoint: ${OMNISTREAM_WORKSPACE}/adapters/vsft_nemotron
+  reference_mode: adapter
+
+# Student prompt encoding = Nemotron evaluation (eval.models.nemotron.build_request, FPS 2 / 45 frames, native audio in
+# video) as reproduced by sft/backbones/nemotron/train_lora.py (+ sft/backbones/nemotron/explicit_audio.py).
+student:
+  initial_merged_dir: ${OMNISTREAM_WORKSPACE}/merged/vsft_nemotron
+  fps: 2.0
+  max_frames: 45
+  max_sequence_length: 16384
+  stop_token_ids: [2, 11]
+
+data:
+  max_sequence_length: 16384
+
+# Teacher (Qwen route) media: Qwen task-eval settings (FPS 2, 45 frames, audio in video).
+media:
+  use_audio_in_video: true
+  fps: 2.0
+  max_frames: 45
+  video_min_pixels: 25088
+  video_max_pixels: 100352
+
+rollout:
+  candidates: 2
+  temperature: 1.0
+  top_p: 1.0
+  top_k: 0
+  max_new_tokens: 256
+
+train:
+  clip_epsilon: 0.2
+  kl_coefficient: 0.05
+  learning_rate: 1.0e-5
+  weight_decay: 0.0
+  warmup_ratio: 0.05
+  epochs: 1
+  max_steps: null
+  bf16: true
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+  effective_batch_size: 32
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.0
+    targets: [attn, experts, shared, mamba]
+
+opd:
+  advantage_clip: 5.0
+  ratio_old: hf_initial
+  teacher:
+    base_path: ${OMNISTREAM_STORAGE}/models/Qwen3-Omni-30B-A3B-Thinking
+    enable_thinking: false
+    device_map: auto
+    attn_implementation: sdpa
+
+distributed:
+  rollout_gpus_per_server: 1
+  teacher_gpus_per_worker: 2
+  update_gpus_per_rank: 2
+  update_nodes: 1
+  gpus_per_node: 8

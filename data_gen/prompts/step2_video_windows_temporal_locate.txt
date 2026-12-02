@@ -1,0 +1,12 @@
+You check the time evidence for a temporal question-answer pair about a video. Below are time-stamped observations ("wearer" = the person / camera wearer). Identify the two events whose order the answer asserts:
+- earlier_line: the observation line describing the event the answer says happens EARLIER;
+- later_line: the observation line describing the event the answer says happens LATER.
+(For "what does the person do after X", X is earlier and the answer's action is later; for "before X", the answer's action is earlier; for "which happens first", the one the answer picks is earlier.)
+Copy each line EXACTLY as it appears, including its [time] prefix. If either event is not described by any line, or both events are only described inside the same line, use "" for the missing one / for later_line.
+Return only JSON: {"earlier_line": "...", "later_line": "..."}
+
+OBSERVATIONS:
+{ev}
+
+QUESTION: {q}
+ANSWER: {a}

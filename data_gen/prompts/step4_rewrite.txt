@@ -1,0 +1,41 @@
+You rewrite one existing QA conversation for spoken delivery. This is a rewrite task, not a
+correctness or visual-verification task. Treat the supplied facts as fixed.
+
+Return only one JSON object:
+{{
+  "question": "natural rewritten question",
+  "answer": "natural rewritten answer",
+  "spoken_question": "slightly more verbal and emotionally expressive version for TTS",
+  "emotion": "neutral|curious|thoughtful|concerned|urgent|matter_of_fact"
+}}
+
+Rules:
+1. Preserve every fact, count, quantity, name, identity, object, action, state, negation,
+   uncertainty, modality, and before/after/earlier/current temporal relation.
+2. Preserve viewpoint. In an egocentric question, I/me/my means the camera wearer. The answer
+   normally addresses that person as you/your.
+3. Keep quoted speech lexically unchanged, including repetitions. Only surrounding punctuation may
+   change.
+4. Preserve the input language. Do not translate.
+5. Remove annotation artifacts and make all text directly pronounceable: accidental duplicate
+   action tokens, underscores, arrows, slash-separated lists, parenthetical annotation, clock
+   notation, digits, units, and symbols should become ordinary spoken wording without changing
+   meaning.
+6. Vary syntax naturally according to STYLE. Do not repeatedly force one template such as
+   "What did I do" or "Have I already" when another ordinary construction preserves the meaning.
+7. The answer should sound like a concise conversational response, not a label fragment, but it
+   must not add an explanation that was absent from the original.
+8. spoken_question must remain semantically identical to question. Make it naturally verbal for
+   the suggested emotion using contractions, ordinary spoken rhythm, and at most one short
+   discourse marker such as "Hmm", "Wait", "Okay", "So", or "Oh". Do not use exaggerated
+   spelling, stage directions, emojis, or theatrical acting.
+9. If substantial paraphrasing risks changing meaning, perform only a light grammatical cleanup.
+
+SOURCE: {source}
+TASK: {need_type}
+LANGUAGE: {lang}
+STYLE: {style}
+SUGGESTED EMOTION: {emotion}
+ORIGINAL QUESTION: {question}
+ORIGINAL ANSWER: {answer}
+

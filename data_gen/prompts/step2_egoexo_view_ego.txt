@@ -1,0 +1,1 @@
+The video is FIRST-PERSON (egocentric): the camera is worn on the head of the USER (called the "wearer" in the facts). The user talks to their assistant in first person ("I", "my hands"); the assistant answers addressing the user as "you".

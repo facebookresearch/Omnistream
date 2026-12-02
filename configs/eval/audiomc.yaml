@@ -1,0 +1,20 @@
+# AudioMC: audio-only multi-turn conversations with fixed reference history; each final response is
+# checked against the conversation's rubric items (452 conversations, 1,712 rubrics).
+# Manifest: `python -m eval.benchmarks.prepare --benchmark audiomc`. Metric: criterion pass rate.
+inherit: defaults.yaml
+benchmark: audiomc
+protocol: campaign
+manifest: ${OMNISTREAM_WORKSPACE}/benchmarks/audiomc/audiomc.jsonl
+campaign_dataset:
+  name: audiomc                   # selects the dataset-card rubric grader in eval/scoring/campaign.py
+  kind: external
+  expected_rows: 452
+  include_video_audio: false
+  history_mode: gold
+judge: campaign
+metric:
+  namespace: audiomc_dataset_card_rubric_gptoss20b_pass
+  unit: rubrics
+  expected: 1712
+  aggregation: passed rubric checks / all rubric checks (dataset-card prompt, gpt-oss-20b, reasoning high)
+backbone_env: {}

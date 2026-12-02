@@ -1,0 +1,6 @@
+Below are the first lines spoken by one participant (speaker {spk}) in a meeting (upper-case ASR),
+with timestamps.
+{lines}
+
+Does this speaker introduce THEMSELVES by first name in these lines? Ignore names of other people.
+Reply with JSON only: {{"name": "<Capitalized first name, or empty if none>", "t0": <timestamp of that line or -1>}}

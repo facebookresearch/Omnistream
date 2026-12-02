@@ -1,0 +1,39 @@
+# Shared training recipe (VSFT): every backbone trains on the full OmniStream-Instruct collection, with
+# one set of target rules and one schedule. configs/sft/{sft,vsft}/<backbone>.yaml inherit
+# configs/backbones/<backbone>.yaml and include this file; they differ only in the backbone and the targets
+# (sft: reference answers; vsft: verified own answers). SFT and VSFT use the same training data and
+# schedule.
+
+epochs: 1                        # paper Appendix: one epoch (Gemma-4: half an epoch, set in its configs)
+
+data:
+  collection: ${OMNISTREAM_WORKSPACE}/data/export/omnistream_instruct.jsonl   # written by data_gen/export.py
+  media_root: ${OMNISTREAM_WORKSPACE}        # relative media paths in the collection resolve against this
+
+llm:
+  # Verifier and fact-list writer: gpt-oss-20b behind vLLM's OpenAI-compatible server (eval/serve_grader.sh).
+  judge: {base_url: http://localhost:8001/v1, model: openai/gpt-oss-20b}
+
+mixture:
+  seed: 20261030                 # the one shuffle of the training rows (every kept turn of the collection)
+
+targets:
+  mode: vsft                     # vsft | reference (sft/*.yaml)
+  workers: 16                    # examples in flight against the two endpoints
+  qa:
+    # Hinted regeneration tried when the first response is not verified: `perspective` = the spoken question quoted
+    # + the reference facts + "address the user as you". Without a verified response the reference is kept.
+    hint_passes: [perspective]
+  dialogue:
+    hint: true                   # one hinted regeneration; without a verified response the reference is kept
+  audio:
+    best_of_k: 4                 # greedy + 3 sampled answers for the types below; else the reference
+    best_of_k_types: [implicit_memory, ambient_memory]
+    temperature: 0.8
+    top_p: 0.95
+  leak_check:                    # omnistream/leakindex.py (decontamination)
+    enabled: true
+    benchmarks: [wearable, omnimmi, audiomc, qivd]   # test benchmarks whose text blocks a target (wearable = EgoConv)
+    # Single-turn row whose spoken question hits a test benchmark: drop. `reference` = keep the row with its
+    # reference target (no own answer); `ignore` = no question check, only answer 8-grams gate new targets.
+    question_hits: drop

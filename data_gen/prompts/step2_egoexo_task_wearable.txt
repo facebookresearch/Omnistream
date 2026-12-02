@@ -1,0 +1,5 @@
+TASK (smart-glasses conversation): write ONE casual question a user wearing smart glasses would ask
+their assistant about what they see around them or what they did or saw a little earlier in this stream (what
+something is, where something is, what they did with an object, what changed). Use ONLY visual facts. The answer is
+helpful and direct, one or two sentences.
+Output: {{"ok": true, "question": "...", "answer": "..."}}   (or {{"ok": false}})

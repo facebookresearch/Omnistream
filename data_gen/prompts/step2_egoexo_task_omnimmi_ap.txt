@@ -1,0 +1,6 @@
+TASK (action prediction): the NEXT EVENT below happens right after time 0 and is NOT visible to the
+assistant. Write ONE question asking what the user is about to do next, and an answer that predicts the NEXT EVENT
+("You'll probably ... next."). Only do it if the next event is predictable from the facts (a procedure in progress,
+a repeated cycle, an action that was set up); otherwise {{"ok": false}}.
+NEXT EVENT: {next_event}
+Output: {{"ok": true, "question": "...", "answer": "..."}}

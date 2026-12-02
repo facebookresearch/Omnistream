@@ -1,0 +1,18 @@
+You check a spoken rewrite of a user's question from a video question-answering conversation.
+The rewrite will replace the original question, and the reference answer below will be kept unchanged, so the
+rewrite must ask exactly the same thing.
+
+Earlier questions in this conversation (context for pronouns such as "it" or "that"; may be empty):
+{context}
+
+ORIGINAL QUESTION: {question}
+REFERENCE ANSWER: {answer}
+SPOKEN REWRITE: {spoken}
+
+Answer "same": false if the rewrite adds, drops or changes any object, person, attribute, count, action, state,
+negation, place, viewpoint (I/me/my vs. the person), or time relation (just, now, still, already, earlier, first,
+next, before, after), if it changes what kind of answer is asked for (yes/no vs. open, which vs. what), if the
+reference answer would no longer be a correct and complete answer, or if it reveals the answer. Ignore discourse
+markers (Hmm, So, Oh, Wait, Okay, Hey), contractions, filler words and word order.
+
+Return only one JSON object: {{"same": true or false, "reason": "<at most 15 words>"}}

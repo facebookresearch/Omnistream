@@ -1,0 +1,420 @@
+# OmniStream-Instruct data pipeline: the six steps and the export, run by
+#   python -m data_gen.run --config configs/data/omnistream_instruct.yaml --step all
+# Locations come from configs/paths.example.env (OMNISTREAM_STORAGE = inputs, OMNISTREAM_WORKSPACE = outputs).
+# Values are the ones that built the released collection. Unknown keys are an error in every section.
+
+# OpenAI-compatible chat endpoints (omnistream/llm.py). Serve open models with vLLM's OpenAI server
+# (`vllm serve <model> --port <port>`); hosted models read their key from OPENAI_API_KEY.
+llm:
+  # QA generation, follow-up and spoken rewrites, LLM judge, audio-only reference judge (steps 2-4, 6).
+  generator: {base_url: http://localhost:8001/v1, model: openai/gpt-oss-20b}
+  # The second model of every cross-model check (steps 2, 3, 6).
+  verifier: {base_url: http://localhost:8002/v1, model: Qwen/Qwen3-30B-A3B-Instruct-2507}
+  # Visual and audio captions (step 1).
+  captioner: {base_url: http://localhost:8003/v1, model: Qwen/Qwen3-Omni-30B-A3B-Instruct}
+  # Visible-speaker gender for voice choice (step 5).
+  vlm: {base_url: http://localhost:8004/v1, model: Qwen/Qwen2.5-VL-7B-Instruct}
+  # Deletion-only caption verification (step 1) and the frame check / exo audit (step 6): an OpenAI GPT reasoning
+  # model with image input built the released data.
+  caption_verifier: {base_url: https://api.openai.com/v1, model: gpt-5}
+  # Ego4D AVD camera-wearer speech: diarization-constrained ASR and causal QA (step 1).
+  avd_transcriber: {base_url: https://generativelanguage.googleapis.com/v1beta/openai/, model: gemini-3.1-pro-preview}
+
+# ====================================================================================================================
+# Sources, task families, step 1 (annotation) and step 2 (single-turn QA)
+# ====================================================================================================================
+
+sources:
+  # Egocentric procedural cooking: timed steps and native error labels (train recordings).
+  captaincook4d:
+    enabled: true
+    root: ${OMNISTREAM_STORAGE}/captaincook4d                 # annotation_json/ or annotations.zip
+    video_dir: ${OMNISTREAM_STORAGE}/captaincook4d/recordings
+    video_pattern: "{recording_id}_360p.mp4"
+    probe_media: false
+  # Ego4D: captioned live sessions, AVD camera-wearer conversations, 90 s video windows.
+  ego4d:
+    enabled: true
+    video_dir: ${OMNISTREAM_STORAGE}/ego4d/full_scale
+    avd_dir: ${OMNISTREAM_STORAGE}/ego4d/annotations/av        # av_train.json, av_val.json
+    sessions: ${OMNISTREAM_STORAGE}/ego4d/omnistream_sessions.jsonl   # recordings to caption
+    windows: ""                                               # optional: restrict video windows to these units
+    exclude_videos: ""                                        # JSON list of video uids to leave out (the held-out
+                                                              # benchmark videos are split off at export)
+    probe_media: true
+  # Ego-Exo4D: official train split, ego (Aria RGB) + best exo camera per take.
+  egoexo4d:
+    enabled: true
+    root: ${OMNISTREAM_STORAGE}/egoexo4d    # takes.json + takes/*/frame_aligned_videos/downscaled/448
+    annotations: ${OMNISTREAM_STORAGE}/egoexo4d/annotations
+    annotation_splits: [train]
+    exclude_takes: ${OMNISTREAM_REPO}/data_gen/splits/egoexo4d_excluded_takes.json   # 293 takes in (or sharing a capture with) evaluation sets;
+                          # their captures are excluded too. Set it before step 1.
+    probe_workers: 32
+  # HD-EPIC: kitchen VQA labels and native sound events.
+  hd_epic:
+    enabled: true
+    root: ${OMNISTREAM_STORAGE}/hd-epic-annotations
+    video_dir: ${OMNISTREAM_STORAGE}/hd_epic/videos
+  # HoloAssist: guided assembly with instructor-student dialogue and action correctness labels.
+  holoassist:
+    enabled: true
+    root: ${OMNISTREAM_STORAGE}/holoassist/annotations
+    video_dir: ${OMNISTREAM_STORAGE}/holoassist/video_compress
+    video_pattern: "{video_name}/Export_py/Video_compress.mp4"
+  # Paralinguistic AV: ambient-overlap minimal pairs rendered on Ego4D-AVD scene clips.
+  paralinguistic:
+    enabled: true
+    clips_dir: ${OMNISTREAM_WORKSPACE}/data/paralinguistic/scene_clips
+    scenes: ""                                               # jsonl of Ego4D-AVD question moments to cut scene
+                                                              # clips from (or put pre-cut clips in clips_dir)
+    video_dir: ${OMNISTREAM_STORAGE}/ego4d/full_scale
+    refs_dir: ${OMNISTREAM_STORAGE}/ego4d/avd_wearer_refs
+    scene_pre_s: 6.0
+    scene_post_s: 2.0
+    tts_engine: cosyvoice
+    tts_model: ${OMNISTREAM_STORAGE}/models/CosyVoice2-0.5B
+    tts_code_dir: ${OMNISTREAM_STORAGE}/code/CosyVoice
+    vibevoice_model: ""
+    vibevoice_lm_tokenizer: ""
+    device: cuda
+  # Perception Test: train split only (the valid split is a public benchmark split).
+  perception_test:
+    enabled: true
+    root: ${OMNISTREAM_STORAGE}/perception_test
+    split: train
+  # AMI meetings: fixed cameras, dev/test meetings excluded.
+  ami:
+    enabled: true
+    root: ${OMNISTREAM_STORAGE}/ami
+    media_dir: ""
+    timelines: ""
+  # Audio-only spoken conversations (no video).
+  audio_only:
+    enabled: true
+    oasst2_glob: ${OMNISTREAM_STORAGE}/oasst2/*.parquet
+    clotho_dir: ${OMNISTREAM_STORAGE}/clotho
+    ambient_exclude_basenames: ${OMNISTREAM_WORKSPACE}/data/leakindex/eval_media_basenames.json
+
+tasks:
+  # The paper's task-family table (turns per task family over the released collection). `by_source` lists the
+  # cells the census reports exactly; `by_mode` the interaction-mode rows of that table.
+  families:
+    spatial_object: {turns: 19331}
+    recall: {turns: 18212}
+    verification: {turns: 7760}
+    audio_reasoning: {turns: 7614, by_source: {ami: 315, paralinguistic: 173}}
+    procedural: {turns: 5626, by_mode: {reactive: 2422, proactive: 3204}}
+    temporal: {turns: 4132}
+    counting: {turns: 3529}
+    silent: {turns: 3512, by_source: {egoexo4d: 3512}, by_mode: {silent: 3512}}
+    scene_description: {turns: 733, by_source: {ego4d: 733}}
+    ao_corrections: {turns: 14593, by_source: {audio_only: 14593}}
+    ao_recall: {turns: 8105, by_source: {audio_only: 8105}}
+    ao_audio_reasoning: {turns: 1173, by_source: {audio_only: 1173}}
+    ao_open_ended: {turns: 299, by_source: {audio_only: 299}}
+  # The paper's source table: source recordings, conversations and turns per dataset and view.
+  sources:
+    captaincook4d: {ego: {videos: 300, conversations: 303, turns: 1729}}
+    ego4d: {ego: {videos: 3411, conversations: 3338, turns: 4909}}
+    egoexo4d: {ego: {videos: 2548, conversations: 23160, turns: 27979},
+               exo: {videos: 2282, conversations: 20446, turns: 23965}}
+    hd_epic: {ego: {videos: 37, conversations: 37, turns: 556}}
+    holoassist: {ego: {videos: 313, conversations: 332, turns: 1294}}
+    paralinguistic: {none: {videos: 100, conversations: 173, turns: 173}}
+    perception_test: {third_person: {videos: 1942, conversations: 8043, turns: 9529}}
+    ami: {third_person: {videos: 28, conversations: 315, turns: 315}}
+    audio_only: {audio_only: {videos: 0, conversations: 7213, turns: 24170}}
+  # Turns per component and task label (spoken audio-visual part and its companions).
+  components:
+    # streaming-QA pool -> chronological conversations; per source: captaincook4d 1729, egoexo4d (ego) 1392,
+    # holoassist 1294, ego4d 1776 (live sessions 1735 + conversations 41), hd_epic 556, paralinguistic 173
+    streaming_qa: {temporal: 512, counting: 868, procedural: 733, verification: 1746, recall: 1077,
+                   audio_reasoning: 1489, spatial_object: 495}
+    # Ego-Exo4D QA component by branch / style (ego 16867, exo 15457)
+    egoexo4d_qa: {window_qa: 11045, native_labels: 1281, native_proactive_silent: 1799, qivd_style: 4708,
+                  wearable_style: 3544, omnimmi_style: 7440, audiomc_style: 1813, multi_question_style: 694}
+    perception_test: {count_mcq: 985, count_segments: 1617, open_qa: 2810}
+    ami: {audio_reasoning: 315}
+    ego4d_video_windows: {describe: 733, action: 1063, temporal: 554, object: 637, sound: 146}
+    multi_turn_video: {egoexo4d_ego: 9720, egoexo4d_exo: 8508, perception_test: 4117}
+    audio_only: {ao_corrections: 14593, ao_recall: 8105, ao_audio_reasoning: 1173, ao_open_ended: 299}
+  totals: {turns: 94619, conversations: 63360, videos: 10961, audio_visual_turns: 70449, audio_only_turns: 24170}
+
+step1:
+  caption_datasets: [egoexo4d, ego4d]   # datasets without dense descriptions get EgoAVU-style captions
+  unit_s: 90.0                          # caption compute unit (never a QA / split identity)
+  chunk_s: 10.0                         # caption chunk; visual-only and audio-only passes per chunk
+  min_tail_s: 0.5
+  materialize_duration_tolerance_s: 0.6
+  materialize_max_fail_share: 0.01
+  visual_fps: 3.0
+  visual_max_frames: 30
+  visual_max_pixels: 301056
+  visual_detail_fps: 5.0                # recheck when a chunk mentions mirrors / reflections / uncertainty
+  visual_detail_max_frames: 50
+  visual_micro_s: 2.0                   # 2 s micro-intervals for mirror / reflection chunks
+  visual_micro_fps: 10.0
+  json_retries: 4
+  caption_max_attempts: 3
+  audio_similarity: false               # diagnostic acoustic-similarity matrix (needs librosa)
+  verify_retries: 2                     # deletion-only edit retries after a validator failure
+  keep_verify_evidence: false
+  min_verified_coverage: 0.95           # timelines gate: share of chunks with an accepted edit per (dataset, view)
+  max_missing_unit_share: 0.02
+  speech_merge_gap_s: 1.0
+  avd:                                  # Ego4D AVD camera-wearer questions (transcription + causal QA)
+    pre_s: 30.0
+    min_query_s: 0.6
+    fps: 2
+    frame_width: 640
+    asr_max_tokens: 512
+    max_tokens: 2048
+    temperature: 0.1
+    top_p: 0.9
+    retries: 2
+    retry_sleep_s: 2.0
+    store_raw_response: false
+
+step2:
+  roles: [generator, verifier]          # two different models: one writes, the other verifies
+  # Long-context QA over complete verified timelines (anchors per hour, lookbacks, per-anchor candidates).
+  window_qa:
+    egoexo4d: {block_s: 1800.0, anchors_per_hour: 120, short_lookback_s: 90.0, long_lookback_s: 3600.0,
+               long_every_s: 45.0, node_refractory_s: 5.0, per_anchor: 4, concurrency: 4, workers: 48,
+               openings_first: false}
+    ego4d: {block_s: 1800.0, anchors_per_hour: 120, short_lookback_s: 90.0, long_lookback_s: 3600.0,
+            long_every_s: 45.0, node_refractory_s: 5.0, per_anchor: 4, concurrency: 2, workers: 16,
+            openings_first: false}
+  # Streaming-QA pool: kept candidates per (rule set, capability), minimum tier, scan bound.
+  pool: {per_combo_target: 150, keep_min: silver, backfill_mult: 5, min_scan: 200}   # code default; the value used for the released pool was not recorded
+  egoexo4d:
+    seed: 20261017
+    native_quota: 1200
+    native_pre_factor: 1.5
+    voice_max_words: 30
+    style_every_s: 14.0
+    max_clip_s: 240.0
+    workers: 48
+    roles: [generator, verifier]
+  ego4d:                                # video windows
+    vw_task_targets: {describe: 1487, action: 1063, temporal: 638, object: 637, sound: 425}
+    vw_candidate_targets: {describe: 1900, action: 1450, temporal: 900, object: 850, sound: 600}
+    vw_total_rows: 4250
+    vw_min_window_s: 85.0
+    vw_min_visual_chunks: 6
+    vw_seed: 20260928
+    vw_gen_temperature: 0.3
+    vw_gen_effort: low
+    vw_judge_effort: medium
+    vw_max_tokens: 3000
+    vw_strict_max_tokens: 12000
+    vw_strict_effort: high
+    vw_strict_retry_effort: medium
+    vw_judge_role: generator
+    vw_workers: 128
+    vw_exclude_parents: ""
+  paralinguistic:
+    n_items: 300
+    seed: 13
+    inject_offset_s: 2.0
+    inject_min_s: 0.5
+    inject_tail_s: 6.0
+    question_volume: 1.0
+    ambient_volume: 0.7
+    layer1_report: ""
+  perception_test:
+    seed: 20261026
+    once_share: 0.1
+    yn_ratio: 1.5
+    max_frozen: 7.0
+    pad_s: 10.0
+  ami:
+    seed: 0
+    intro_window_s: 600.0
+    max_clip_s: 240.0
+    pre_intro_s: 5.0
+    neg_window_s: 90.0
+    per_speaker: 16
+    negatives_per_speaker: 3
+    min_gap_s: 5.0
+    max_tokens: 1024
+    temperature: 0.0
+    bind_workers: 16
+    qa_workers: 24
+    generate_on_heldout: true
+  audio_only:
+    writer_role: verifier
+    checker_role: generator
+    instruction_rounds:
+      - {round: 1, counts: {retention: 40, voice_editing: 40, inference_memory: 40}}
+      - {round: 2, counts: {retention: 80, voice_editing: 40, inference_memory: 60}}
+      - {round: 3, counts: {retention: 7000, voice_editing: 2400, inference_memory: 4600}}
+      - {round: 5, counts: {voice_repair: 1800, implicit_memory: 500, ambient_memory: 350}}
+      - {round: 6, counts: {voice_repair: 1500, implicit_memory: 600}}
+    extra_lists_from_round: 3
+    instruction_seed: 20261026
+    dialogue_counts: {retention: 650, editing: 650, state: 550, correction: 450, oasst2: 600}
+    dialogue_scale: 1.0
+    dialogue_seed: 20261008
+    dialogue_seed_shards: 4
+    ambient_per_category: 30
+
+# ====================================================================================================================
+# Step 3 (conversations), step 4 (spoken-style rewriting), step 5 (speech synthesis and scene mixing)
+# Input paths are relative to ${OMNISTREAM_WORKSPACE}/data.
+# ====================================================================================================================
+
+step3:
+  inputs:
+    sources: [step1_annotation/sources.jsonl]
+    timelines: [step1_annotation/timelines.jsonl]
+    chronological: [step2_qa/pool.jsonl]   # streaming-QA pool: organized chronologically per video
+    qa: [step2_qa/qa.jsonl]                # every other QA (pool rows are skipped): one conversation per QA
+  # One long conversation per video (>= 2 distinct-content turns, at most 60); otherwise up to 5 single turns.
+  chronological: {min_turns: 2, max_turns: 60, single_per_video: 5}
+  # Follow-up rewrite: generator -> verifier -> regenerate flagged turns (rounds), JSON mode.
+  follow_up: {enabled: true, generator: generator, verifier: verifier, temperature: 0.4, max_rounds: 3, workers: 16}
+  # Generators whose spoken request ends at the question time (the answer was verified on the footage up to it).
+  anchor_end_generators: [video_windows]
+  dialogue:
+    family: {md: recall, sg: spatial_object}   # dependency turns -> recall; current-state turns -> spatial/object
+    # Perception Test train annotations via sources.perception_test (split and valid-list disjointness asserted).
+    perception_test: {enabled: true}
+    # Ego-Exo4D: the writer is Qwen3-30B-A3B-Instruct (temperature 0.7), the checker gpt-oss-20b (temperature 0).
+    egoexo4d: {enabled: true, dataset: egoexo4d, writer: verifier, checker: generator, workers: 64}
+    # The three released build rounds, in order; a round skips the Perception Test videos and the Ego-Exo4D slots
+    # (and with ee_skip_overlap their footage) used by earlier rounds. pt_* / ee_* = conversations per type.
+    rounds:
+      - {pt_sg: 5000, pt_md: 5000, pt_max_per_video: 3, ee_md: 850, ee_sg: 850, ee_every_s: 45.0,
+         ee_max_slots: 24000, ee_seed_tag: "", ee_skip_overlap: false}
+      - {pt_sg: 2550, pt_md: 2550, pt_max_per_video: 3, ee_md: 2550, ee_sg: 2550, ee_every_s: 40.0,
+         ee_max_slots: 60000, ee_seed_tag: "", ee_skip_overlap: false}
+      - {pt_sg: 0, pt_md: 0, pt_max_per_video: 2, ee_md: 2550, ee_sg: 2550, ee_every_s: 15.0,
+         ee_max_slots: 60000, ee_seed_tag: w15_, ee_skip_overlap: true}
+
+step4:
+  input: step3_conversation/conversations.jsonl
+  llm: generator              # gpt-oss-20b
+  temperature: 0.7            # rewrite decoding as in the released run: top_p 0.9, 512 new tokens, low reasoning effort
+  top_p: 0.9
+  max_tokens: 512
+  reasoning_effort: low
+  judge: true                 # meaning-equivalence check of the spoken text (failure keeps the original question)
+  judge_temperature: 0.0
+  judge_attempts: 3
+  workers: 64
+  # Builders whose accepted conversational answer replaces the reference (dialogue references stay as verified, and
+  # so do the answers of Ego4D video windows, whose typed questions were re-realized as speech).
+  replace_answer_builders: [chronological, single]
+  keep_answer_generators: [video_windows]
+
+step5:
+  input: step4_spoken_rewrite/conversations.jsonl
+  # Voice bank: `count` diverse real recordings (k-center on F0, F0 range, level, spectral centroid, zero-crossing
+  # rate, activity; 1.5-12 s, >= 15% active, <= 1% clipped) plus `extra` banks; the released bank has 102 voices.
+  voice_bank: {candidates: "", count: 100, extra: []}
+  # Reference-voice gender: manual labels if given, else median F0 (<= 155 Hz male, >= 185 Hz female).
+  voices: {reference_labels: "", male_f0_max_hz: 155.0, female_f0_min_hz: 185.0}
+  # Visible-speaker gender from 4 frames at the question times (Qwen2.5-VL-7B-Instruct, temperature 0).
+  visual_gender: {enabled: true, llm: vlm, frames: 4, frame_width: 640, max_tokens: 180, workers: 16}
+  synthesis: {batch_size: 16, retry_batch_size: 4, max_new_tokens: 300, max_new_tokens_audio_only: 400}
+  # Transcription check (Qwen3-Omni thinker, greedy).
+  asr: {enabled: true, model: "${OMNISTREAM_STORAGE}/models/Qwen3-Omni-30B-A3B-Instruct", batch_size: 32,
+        max_new_tokens: 96}
+  # Pre-mix and post-mix request checks.
+  gates: {min_request_s: 0.5, max_s_per_word: 0.75, max_wer: 0.20, audible_min_db: 1.0, fit_margin_s: 0.15}
+  # Requests stay >= margin_s apart and inside the video. The rendered span covers each turn's context window
+  # (context_s before the question, back to its evidence start up to max_context_s) and tail_s after the last answer.
+  placement: {margin_s: 0.25, context_s: 90.0, max_context_s: 240.0, tail_s: 1.0}
+  # +3 dB over the active scene level in the 20 s window around each request (samples_per_video: 0), clamped.
+  calibration: {window_s: 20.0, samples_per_video: 0, sample_rate: 16000, min_active_ratio: 0.02,
+                target_offset_db: 3.0, gain_db_bounds: [-6.0, 7.5], volume_bounds: [0.65, 2.4], default_volume: 1.4}
+  # Short fades, sidechain ducking of the scene audio, peak limiting.
+  mixing: {background_volume: 1.0, duck_threshold: 0.01, duck_ratio: 10.0, duck_attack_ms: 5.0,
+           duck_release_ms: 250.0, limiter_limit: 0.95, mix_gain: 1.0, fade_ms: 15.0}
+  render: {width: 640, height: 360, fps: 2, crf: 28, preset: fast, audio_bitrate: 128k, sample_rate: 48000}
+  # Audio-only user turns; the ambient cue of ambient-memory dialogues is mixed at 0.35 x the speech RMS.
+  audio_only: {min_s: 0.8, max_s: 29.5, min_words_per_s: 1.0, max_words_per_s: 5.5, min_rms: 0.001,
+               ambient_lead_s: 1.0, ambient_tail_s: 0.6, ambient_relative_rms: 0.35}
+  workers: 8
+
+tts:
+  model: ${OMNISTREAM_STORAGE}/models/Qwen3-TTS-12Hz-1.7B-Base
+  voice_bank: ${OMNISTREAM_WORKSPACE}/data/voice_bank/voice_bank.json   # 102 speaker recordings
+  device: cuda:0
+
+# ====================================================================================================================
+# Step 6 (verification) and the export
+# Input paths are relative to ${OMNISTREAM_WORKSPACE}/data. The weights and tier thresholds of the quality
+# score are constants of data_gen/verify.py (shared with step 2): grounding .18, temporal alignment .15,
+# decision correctness .14, answer uniqueness .12, modality necessity .12, taxonomy .10, naturalness .08,
+# source reliability .06, no leakage .03, diversity .02; gold >= .85, silver >= .75, training-only >= .65.
+# ====================================================================================================================
+
+step6:
+  inputs:
+    conversations: [step5_speech_mixing/conversations.jsonl]
+    qa: [step2_qa/qa.jsonl]          # step 2 finalize output (pool + dataset components)
+    sources: [step1_annotation/sources*.jsonl]
+    timelines: [step1_annotation/timelines*.jsonl]
+  # Tiers that stay in the data; train_only turns are never used for OmniStream-Bench.
+  keep_tiers: [gold, silver, train_only]
+  workers: 32                    # concurrent model requests
+  # Causal context of a question (captions given to re-answering models, frame-check window): 90 s, moved back to
+  # the evidence start up to 240 s.
+  context_s: 90.0
+  max_context_s: 240.0
+  # gpt-oss-20b rates grounding / uniqueness / naturalness / taxonomy (0-1); the ratings replace the score priors.
+  judge: {enabled: true, llm: generator, temperature: 0.0, max_tokens: 80}
+  # LLM-written questions not cross-verified at generation are re-answered from the captions by the first listed
+  # model that differs from the writer; disagreement drops the turn.
+  cross_model: {enabled: true, llms: [verifier, generator], max_tokens: 2048}
+  # Multi-turn conversations with rewritten follow-ups: every turn re-answered from the facts up to its moment and
+  # the earlier dialogue; the longest agreeing prefix of >= 2 turns is kept.
+  cross_turn: {enabled: true, llms: [verifier, generator], min_turns: 2, max_tokens: 4096}
+  # Audio-only conversations: every reference assistant turn judged (correct, complete, constraints, score >= 7).
+  audio_only: {enabled: true, llm: generator, max_tokens: 3000}
+  # Contact sheets of each Ego-Exo4D answer window checked against the answer; contradicted turns are dropped and
+  # nothing is published below 95% judged coverage.
+  frame_check: {enabled: true, llm: caption_verifier, datasets: [egoexo4d], min_coverage: 0.95, max_tokens: 512}
+  # 50 sampled exo turns (round-robin over styles): >= 30 judged, caption and answer support >= 0.80, else no output.
+  exo_audit: {enabled: true, llm: caption_verifier, n: 50, min_judged: 30, min_answer_supported: 0.80,
+              min_caption_supported: 0.80, seed: 20261017, max_tokens: 512}
+
+export:
+  inputs:
+    conversations: [step6_verification/verified.jsonl]
+  # Raw source-video UIDs of the OmniStream-Bench held-out split (repository-relative).
+  heldout_video_uids: data_gen/splits/heldout_video_uids.json
+  # Per-question windows: 90 s before the question (back to the evidence start, at most 240 s) to the end of the
+  # spoken request + 0.5 s; proactive / silent decisions end 1.0 / 0.5 s after the decision moment. The clip must
+  # contain the whole request (0.3 s slack). Training clip format: 2 fps, 640x360 letterbox, h264 crf 28.
+  window_s: 90.0
+  max_window_s: 240.0
+  question_end_margin_s: 0.5
+  decision_tail_s: {proactive: 1.0, silent: 0.5}
+  cover_slack_s: 0.3
+  fps: 2
+  width: 640
+  height: 360
+  crf: 28
+  preset: fast
+  # Multi-turn conversations: one chunk per spoken turn with up to 30 s of context, at most 12 turns per group
+  # (a gap > 300 s starts a new group), training / benchmark prefixes keep the last 4 chunks; chunks are 384 px wide
+  # at min(2, 16 / duration) fps.
+  multiturn: {context_s: 30.0, max_turns: 12, max_chunks: 4, max_gap_s: 300.0, min_turns: 1,
+              pre_question_margin_s: 0.15, question_end_margin_s: 0.35, target_frames: 16, width: 384, height: 216,
+              crf: 32, preset: veryfast}
+  bench_tiers: [gold, silver]
+  # Decontamination against the evaluation benchmarks (manifests written by eval/benchmarks/prepare.py);
+  # OmniStream-Bench (heldout, heldout_multiturn) is added by the export itself.
+  leakindex:
+    benchmarks:
+      qivd: ${OMNISTREAM_WORKSPACE}/benchmarks/qivd/qivd.jsonl
+      audiomc: ${OMNISTREAM_WORKSPACE}/benchmarks/audiomc/audiomc.jsonl
+      wearable: ${OMNISTREAM_WORKSPACE}/benchmarks/egoconv/egoconv.jsonl      # EgoConv (facebook/wearable-ai)
+      omnimmi: ${OMNISTREAM_WORKSPACE}/benchmarks/omnimmi/omnimmi.jsonl
+    near_dup_threshold: 0.9
+  audio_only_blank_video: ""      # optional 2 s blank clip on the first user turn of audio-only rows
+  workers: 8                      # concurrent ffmpeg renders

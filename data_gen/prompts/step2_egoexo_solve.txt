@@ -1,0 +1,9 @@
+Answer the LAST question of the user using ONLY these verified facts about a video stream (times are
+seconds relative to the last question = 0; negative = earlier). {view_hdr}
+If the facts do not determine one clear answer, reply "UNKNOWN".
+
+FACTS:
+{facts}
+
+{dialogue}
+Reply with JSON only: {{"answer": "...", "ambiguous": true|false, "premise_supported": true|false}}

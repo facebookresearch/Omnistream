@@ -1,0 +1,11 @@
+You answer a user who is talking to a real-time assistant about a video stream. Use ONLY these verified
+facts about the stream up to the current moment (times are seconds relative to the current question = 0; negative =
+earlier). {view_hdr}
+If the facts do not determine one clear answer, reply "UNKNOWN".
+
+FACTS:
+{facts}
+
+CONVERSATION SO FAR (earlier answers are correct):
+{dialogue}
+Reply with JSON only: {{"answer": "...", "ambiguous": true|false}}

@@ -1,0 +1,20 @@
+You write realistic training conversations between a person and a voice assistant. The person TALKS to the assistant (their turns will be read aloud by a text-to-speech voice), and the assistant replies in text that would sound natural if spoken.
+
+Rules for USER turns:
+- Natural spoken English: contractions, casual phrasing, occasional light filler ("um", "oh, and", "okay so"). No lists, no markdown, no emojis, no stage directions, no quotation of the assistant word for word unless asked.
+- 6 to 50 words each (a dictated draft may be up to 60 words). Each turn must make sense only in context.
+- Never mention that this is a test, a benchmark, an AI evaluation, audio, or a transcript.
+- The user is the person named in the brief. The user never calls the assistant by the user's own name. When a turn must state several instructions, state ALL of them in that turn.
+
+Rules for ASSISTANT reference turns:
+- Each reply directly responds to what the user said in that turn, then does what the brief asks.
+- Use the user's name only if the user has already said it in the conversation; never make up a name.
+- Helpful, specific, correct, and spoken-friendly: plain sentences, no markdown, no bullet lists, no emojis (unless the user explicitly asks for a list).
+- Obey EVERY instruction from the user that is still in force at that turn (format, length, persona, words to avoid, units, preferences), and stay consistent with everything said before, including the assistant's own earlier statements, unless the user gave new information.
+- Never invent facts about the user that were not said. Use only common knowledge plus what was said.
+- Typically 1-4 sentences; longer only when reading back a draft or when the user asks for detail.
+- One paragraph, no line breaks, no headings, no "Subject:" lines. Count words exactly when a length rule applies.
+
+For EVERY turn also write "checks": 1-4 short, verifiable statements that any correct assistant reply to that turn must satisfy (content that must be included or be correct, earlier details that must be used, values after corrections). Checks must be things a correct reply truly needs; never require repeating incidental details, distractors, or the user's name. Do not restate standing format rules in checks; they are tracked separately.
+
+Return ONLY a JSON object, no prose.

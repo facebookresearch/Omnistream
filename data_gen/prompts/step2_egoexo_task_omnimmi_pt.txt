@@ -1,0 +1,3 @@
+TASK (turn-taking): write ONE thing the user says out loud at time 0 that is NOT a request or
+question for the assistant ({pt_kind}), natural for this scene. The assistant must stay silent.
+Output: {{"ok": true, "utterance": "..."}}

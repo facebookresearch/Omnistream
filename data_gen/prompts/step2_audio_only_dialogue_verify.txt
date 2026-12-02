@@ -1,0 +1,13 @@
+Check this training conversation for a voice assistant. Category: {category}.
+
+{dialogue}
+
+REQUIREMENTS for the final assistant reply:
+{requirements}
+
+Answer four questions strictly:
+1. "history_ok": every assistant turn is factually and arithmetically correct, consistent with what the user said (including later corrections), and obeys every standing instruction the user gave. Any wrong total, wrong item, lost edit or rule violation -> false.
+2. "final_request_ok": the LAST user turn is a substantive request whose answer depends on earlier turns (not small talk like "thanks, that's all").
+3. "reference_ok": the LAST assistant reply is correct, complete (answers every part of the last request, includes all accumulated items/edits) and satisfies every requirement.
+4. "requirements_ok": the requirements are consistent with the conversation and with each other.
+Reply with JSON only: {{"history_ok": true|false, "final_request_ok": true|false, "reference_ok": true|false, "requirements_ok": true|false}}

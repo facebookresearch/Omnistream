@@ -1,0 +1,4 @@
+TASK (dynamic state grounding): find an object, place or the user's own position/posture whose
+STATE CHANGED during the stream (the facts show an earlier state AND the current state). Write ONE question about its
+CURRENT state (e.g. "is it still ...?", "where is ... now?"). The answer states the current state.
+Output: {{"ok": true, "question": "...", "answer": "...", "earlier_state": "...", "current_state": "..."}} (or {{"ok": false}})

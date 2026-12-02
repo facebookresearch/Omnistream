@@ -1,0 +1,17 @@
+# VSFT of Nemotron-3-Nano-Omni-30B-A3B on the full collection (configs/sft/recipe.yaml):
+#   python -m sft.targets --config configs/sft/vsft_nemotron.yaml   # verified own answers
+#   python -m sft.mixture --config configs/sft/vsft_nemotron.yaml   # training file
+#   python -m sft.train   --config configs/sft/vsft_nemotron.yaml   # LoRA training
+inherit: ../backbones/nemotron.yaml
+include: [recipe.yaml]
+recipe: vsft
+
+llm:
+  # The frozen backbone behind vLLM's OpenAI server (instruct mode: thinking off); the served model name defaults
+  # to `model:`. Native audio in video; 2 fps, at most 45 frames.
+  policy:
+    base_url: http://localhost:8010/v1
+    extra_body:
+      chat_template_kwargs: {enable_thinking: false}
+      mm_processor_kwargs: {use_audio_in_video: true}
+      media_io_kwargs: {video: {fps: 2, num_frames: 45}}

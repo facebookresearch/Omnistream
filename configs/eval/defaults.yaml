@@ -1,0 +1,86 @@
+# Shared settings of `python -m eval.run`. Every configs/eval/<benchmark>.yaml inherits this file; ${VAR} values are
+# expanded from the environment (configs/paths.example.env).
+
+paths:
+  work_root: ${OMNISTREAM_WORKSPACE}                    # campaigns/, results/, adapters/, merged/
+  judge_model: ${OMNISTREAM_STORAGE}/models/gpt-oss-20b  # grader weights (eval/serve_grader.sh)
+  hf_home: ${OMNISTREAM_STORAGE}/hf_cache
+  cache_home: ${OMNISTREAM_STORAGE}/cache                # XDG cache of the streaming workers
+  extra_pythonpath: []                                   # optional site dirs prepended to every worker's PYTHONPATH
+  extra_path: []                                         # optional tool dirs (ffmpeg / ffprobe) prepended to PATH
+
+# One entry per backbone of the paper. `registry` names the eval/harness.py entry for the
+# pretrained model and for a fine-tuned LoRA checkpoint (`--checkpoint`).
+backbones:
+  qwen3_omni:
+    model_dir: ${OMNISTREAM_STORAGE}/models/Qwen3-Omni-30B-A3B-Instruct
+    model_dir_env: QWEN3_OMNI_DIR
+    registry: {pretrained: qwen3_omni_30b_instruct, finetuned: qwen3_omni_30b_sft}
+    # ms-swift LoRA keys carry an extra `thinker.` level; sft/adapters/strip_thinker_prefix.py
+    # rewrites them for the thinker-only model (an unnormalized adapter would load as all zeros).
+    adapter: strip_thinker_prefix
+    campaign_gpu_groups: "0,1;2,3"            # campaign shards: one 2-GPU group each
+    streaming_gpu_groups: "0,1;2,3;4,5;6,7"   # streaming shards
+  gemma4:
+    model_dir: ${OMNISTREAM_STORAGE}/models/gemma-4-E4B-it
+    model_dir_env: GEMMA4_IT_DIR
+    registry: {pretrained: gemma_4_e4b_it, finetuned: gemma_4_e4b_it_sft}
+    adapter: strip_thinker_prefix             # keys already match: the files are symlinked unchanged
+    campaign_gpu_groups: "0,1;2,3"
+    streaming_gpu_groups: "0;1;2;3;4;5;6;7"
+  nemotron:
+    model_dir: ${OMNISTREAM_STORAGE}/models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16
+    model_dir_env: NEMOTRON_OMNI_DIR
+    registry: {pretrained: nemotron3_nano_omni_vllm, finetuned: nemotron3_nano_omni_vllm}
+    # Served by one vLLM server per GPU (eval/models/serve_nemotron.sh); a LoRA checkpoint
+    # is merged once into ${work_root}/merged/<run_id> and served. Generation runs as CPU-only clients.
+    adapter: merge
+    vllm_clients: 32
+
+protocols:
+  # Offline campaign protocol: eval.generate.campaign generate + merge, then eval.scoring.campaign.
+  campaign:
+    env:
+      # Media budget of every video block (eval/harness.py reads these at import).
+      FPS: "2"
+      FPS_MAX_FRAMES: "45"
+      VIDEO_MAX_PIXELS: "100352"
+      VIDEO_MIN_PIXELS: "25088"
+      USE_AUDIO_IN_VIDEO: "true"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HUB_DISABLE_XET: "1"
+    worker_env:
+      TOKENIZERS_PARALLELISM: "false"
+      OMP_NUM_THREADS: "4"
+      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
+      FORCE_QWENVL_VIDEO_READER: decord
+    min_gpu_memory_gib: 75                    # each shard refuses GPUs smaller than an 80 GB A100
+  # Streaming protocol: eval.generate.streaming_shards -> eval.generate.streaming, merge, native metrics, Grader B.
+  # The media budget stays at the harness defaults; EgoConv manifests carry their own frame budget.
+  streaming:
+    env:
+      HF_HUB_OFFLINE: "1"
+      HF_HUB_DISABLE_XET: "1"
+      FORCE_QWENVL_VIDEO_READER: decord
+      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
+
+# gpt-oss-20b grader servers (eval/serve_grader.sh <profile>; the profile fixes the vLLM settings).
+judges:
+  campaign:
+    profile: campaign
+    served_model: openai/gpt-oss-20b
+    gpus: "0"
+    workers: 16
+    max_output_tokens: 11264                  # GPTOSS_MAX_TOKENS of the AudioMC rubric grader
+  stream:
+    profile: stream
+    served_model: gptoss
+    gpus: "0,1"
+    workers: 32
+
+# Decoding is fixed by the harness (eval/harness.py DEFAULT_MAX_NEW_TOKENS, greedy) for every
+# backbone and benchmark; eval.run refuses a config that asks for anything else.
+decoding:
+  do_sample: false
+  max_new_tokens: 256

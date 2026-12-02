@@ -1,0 +1,5 @@
+TASK (live question about the present moment, in the style of people asking an assistant about what the
+camera sees right now): write ONE short spoken question of type "{qv_type}": {qv_desc}
+The question includes one concrete detail of THIS scene. The answer is a short full sentence (5-15 words) grounded
+in the facts of the last few seconds{no_rule}.
+Output: {{"ok": true, "question": "...", "answer": "..."}}   (or {{"ok": false}} if the facts cannot support it)

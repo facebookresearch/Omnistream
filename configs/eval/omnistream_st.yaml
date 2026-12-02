@@ -1,0 +1,19 @@
+# OmniStream-Bench single-turn: one spoken question per clip, embedded in its audio track (1,334 questions).
+# Manifest: written by the data pipeline's export step (`python -m data_gen.run ... --step export`,
+# bench/omnistream_bench_single_turn.jsonl). Metric: Grader A accuracy.
+inherit: defaults.yaml
+benchmark: omnistream_st
+protocol: campaign
+manifest: ${OMNISTREAM_WORKSPACE}/data/export/bench/omnistream_bench_single_turn.jsonl
+campaign_dataset:
+  name: omnistream_single         # selects Grader A in eval/scoring/campaign.py
+  kind: audioq
+  expected_rows: 1334
+  include_video_audio: true
+judge: campaign
+metric:
+  namespace: judge_a_accuracy
+  unit: questions
+  expected: 1334
+  aggregation: accuracy over all questions (Grader A, eval/grader.py, gpt-oss-20b)
+backbone_env: {}

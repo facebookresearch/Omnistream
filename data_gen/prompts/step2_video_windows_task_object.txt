@@ -1,0 +1,1 @@
+Ask one question about an object or its attributes (color, material, location, state, what is being held or used, what lies on a surface). Only use attributes that are stated. Answer in 1-2 sentences.

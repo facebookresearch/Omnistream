@@ -1,0 +1,18 @@
+# QIVD: spoken audio-visual QA with human-recorded questions embedded in the clip audio (2,900 clips).
+# Manifest: `python -m eval.benchmarks.prepare --benchmark qivd`. Metric: Grader A accuracy over all rows.
+inherit: defaults.yaml
+benchmark: qivd
+protocol: campaign
+manifest: ${OMNISTREAM_WORKSPACE}/benchmarks/qivd/qivd_repeat_2fps.jsonl
+campaign_dataset:                 # entry of the campaign table read by eval/generate/campaign.py
+  name: qivd                      # selects Grader A in eval/scoring/campaign.py
+  kind: audioq
+  expected_rows: 2900
+  include_video_audio: true
+judge: campaign
+metric:
+  namespace: judge_a_accuracy
+  unit: questions
+  expected: 2900
+  aggregation: accuracy over all questions (Grader A, eval/grader.py, gpt-oss-20b)
+backbone_env: {}

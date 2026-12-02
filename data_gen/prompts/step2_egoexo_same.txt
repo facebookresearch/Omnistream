@@ -1,0 +1,6 @@
+Do these two answers to the question say the same thing (same facts; wording may differ; a "No" answer that
+corrects a false premise matches only another "No" with the same correction)?
+Question: {question}
+Answer A: {a}
+Answer B: {b}
+Reply with JSON only: {{"same": true|false}}

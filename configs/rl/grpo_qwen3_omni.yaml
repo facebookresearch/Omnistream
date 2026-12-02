@@ -1,0 +1,229 @@
+# GRPO for Qwen3-Omni-30B-A3B-Instruct, continuing the Qwen3-Omni VSFT adapter. The paper's SFT + GRPO row is one cycle
+# (78 optimizer steps): `python -m rl.run --config <this file> --cycle 1`
+# (= `python -m rl.submit submit --config <this file> --mode full --cycles 1`).
+# reference_mode adapter: sft_checkpoint is the VSFT adapter with the swift `thinker.` level stripped from its tensor
+# names (sft/adapters/strip_thinker_prefix.py; attention r16 + all-expert LoRA, 646M params). The policy adapter
+# is a trainable copy of it and the frozen copy is the KL reference, so the output adapter has the SFT adapter's exact
+# layout and loads in the evaluation like the SFT adapter. Thinking off (no thinking_instruction, no closed-think
+# requirement); rollout.max_new_tokens 1024 (Instruct answers, no reasoning); kl_coefficient 0.005 (the reference is the
+# tuned SFT policy). LR 5e-5, 1 epoch, rubric reward on the multi-turn spoken-instruction rows (instruction retention / format).
+schema_version: 1
+name: qwen3_omni_grpo
+seed: 1337
+
+model:
+  family: qwen3_omni
+  base_path: ${OMNISTREAM_STORAGE}/models/Qwen3-Omni-30B-A3B-Instruct
+  # The Qwen3-Omni VSFT adapter after sft/adapters/strip_thinker_prefix.py; point this at your run.
+  sft_checkpoint: ${OMNISTREAM_WORKSPACE}/adapters/vsft_qwen3_omni
+  reference_mode: adapter
+  # PEFT allows one target_parameters (expert) adapter per model -> load only the policy adapter and
+  # precompute the SFT reference log-probs before step 1 (exact in cycle 1).
+  reference_precompute: true
+  thinking: false
+  attn_implementation: sdpa
+  rollout_device_map: auto
+
+data:
+  input_jsonl: ${OMNISTREAM_WORKSPACE}/data/grpo_mt/pool.jsonl
+  output_root: ${OMNISTREAM_WORKSPACE}/rl/qwen3_omni_grpo
+  validation_fraction: 0.03
+  cycles: 3
+  max_sequence_length: 16384
+  require_media_exists: true
+  default_sample_type: null
+  infer_missing_video_uid: false
+  require_nonempty_question: true
+
+media:
+  use_audio_in_video: true
+  fps: 2.0
+  max_frames: 64
+  video_min_pixels: 25088
+  video_max_pixels: 100352
+
+rollout:
+  candidates: 6
+  smoke_prompts: 8
+  smoke_candidates: 2
+  pilot_prompts: 256
+  pilot_candidates: 6
+  temperature: 0.8
+  top_p: 0.95
+  top_k: 20
+  max_new_tokens: 1024
+  require_closed_thinking: false
+
+reward:
+  # Exact-match rows (reward_type exact|option|speaker) skip the judge. Every row's reward is
+  # multiplied by `factor` when the final answer has fewer words than the row's `min_words`, or
+  # `ratio` x the reference-length proxy when `min_words` is absent.
+  length_guard:
+    ratio: 0.6
+    factor: 0.5
+  # reward_type `rubric` rows (multi-turn pool rows): fraction of 3-6 requirements met (code checks + gpt-oss with the
+  # AudioMC dataset-card rubric prompt over the full transcript). No length guard on rubric rows.
+  rubric:
+    version: 1
+
+judge:
+  model_path: ${OMNISTREAM_STORAGE}/models/gpt-oss-20b
+  version: gpt-oss-20b-answer-quality-v5-reference-anchored+rubric-v1
+  backend: vllm
+  reasoning_effort: low
+  temperature: 0.0
+  max_tokens: 1024
+  max_model_len: 16384
+  gpu_memory_utilization: 0.9
+  retries: 3
+  poll_seconds: 5
+
+train:
+  clip_epsilon: 0.2
+  kl_coefficient: 0.005
+  learning_rate: 5.0e-5
+  weight_decay: 0.0
+  warmup_ratio: 0.05
+  epochs: 1
+  max_steps: null
+  bf16: true
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+  effective_batch_size: 32
+  micro_batch_size: 1
+  logging_steps: 1
+  save_steps: 25
+  verify_preupdate: false
+  preupdate_tolerance: 1.0e-5
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.0
+    target_modules: [q_proj, k_proj, v_proj, o_proj]
+    # Fused MoE expert weights (PEFT ParamWrapper), thinker naming; same set as the SFT run
+    # (sft/backbones/qwen3_omni/train.sbatch, there prefixed `thinker.`). Requires unpartitioned load:
+    # rl.qwen3_omni.train_grpo.zero3_init_enabled -> False.
+    target_parameters:
+      - model.layers.0.mlp.experts.gate_up_proj
+      - model.layers.0.mlp.experts.down_proj
+      - model.layers.1.mlp.experts.gate_up_proj
+      - model.layers.1.mlp.experts.down_proj
+      - model.layers.2.mlp.experts.gate_up_proj
+      - model.layers.2.mlp.experts.down_proj
+      - model.layers.3.mlp.experts.gate_up_proj
+      - model.layers.3.mlp.experts.down_proj
+      - model.layers.4.mlp.experts.gate_up_proj
+      - model.layers.4.mlp.experts.down_proj
+      - model.layers.5.mlp.experts.gate_up_proj
+      - model.layers.5.mlp.experts.down_proj
+      - model.layers.6.mlp.experts.gate_up_proj
+      - model.layers.6.mlp.experts.down_proj
+      - model.layers.7.mlp.experts.gate_up_proj
+      - model.layers.7.mlp.experts.down_proj
+      - model.layers.8.mlp.experts.gate_up_proj
+      - model.layers.8.mlp.experts.down_proj
+      - model.layers.9.mlp.experts.gate_up_proj
+      - model.layers.9.mlp.experts.down_proj
+      - model.layers.10.mlp.experts.gate_up_proj
+      - model.layers.10.mlp.experts.down_proj
+      - model.layers.11.mlp.experts.gate_up_proj
+      - model.layers.11.mlp.experts.down_proj
+      - model.layers.12.mlp.experts.gate_up_proj
+      - model.layers.12.mlp.experts.down_proj
+      - model.layers.13.mlp.experts.gate_up_proj
+      - model.layers.13.mlp.experts.down_proj
+      - model.layers.14.mlp.experts.gate_up_proj
+      - model.layers.14.mlp.experts.down_proj
+      - model.layers.15.mlp.experts.gate_up_proj
+      - model.layers.15.mlp.experts.down_proj
+      - model.layers.16.mlp.experts.gate_up_proj
+      - model.layers.16.mlp.experts.down_proj
+      - model.layers.17.mlp.experts.gate_up_proj
+      - model.layers.17.mlp.experts.down_proj
+      - model.layers.18.mlp.experts.gate_up_proj
+      - model.layers.18.mlp.experts.down_proj
+      - model.layers.19.mlp.experts.gate_up_proj
+      - model.layers.19.mlp.experts.down_proj
+      - model.layers.20.mlp.experts.gate_up_proj
+      - model.layers.20.mlp.experts.down_proj
+      - model.layers.21.mlp.experts.gate_up_proj
+      - model.layers.21.mlp.experts.down_proj
+      - model.layers.22.mlp.experts.gate_up_proj
+      - model.layers.22.mlp.experts.down_proj
+      - model.layers.23.mlp.experts.gate_up_proj
+      - model.layers.23.mlp.experts.down_proj
+      - model.layers.24.mlp.experts.gate_up_proj
+      - model.layers.24.mlp.experts.down_proj
+      - model.layers.25.mlp.experts.gate_up_proj
+      - model.layers.25.mlp.experts.down_proj
+      - model.layers.26.mlp.experts.gate_up_proj
+      - model.layers.26.mlp.experts.down_proj
+      - model.layers.27.mlp.experts.gate_up_proj
+      - model.layers.27.mlp.experts.down_proj
+      - model.layers.28.mlp.experts.gate_up_proj
+      - model.layers.28.mlp.experts.down_proj
+      - model.layers.29.mlp.experts.gate_up_proj
+      - model.layers.29.mlp.experts.down_proj
+      - model.layers.30.mlp.experts.gate_up_proj
+      - model.layers.30.mlp.experts.down_proj
+      - model.layers.31.mlp.experts.gate_up_proj
+      - model.layers.31.mlp.experts.down_proj
+      - model.layers.32.mlp.experts.gate_up_proj
+      - model.layers.32.mlp.experts.down_proj
+      - model.layers.33.mlp.experts.gate_up_proj
+      - model.layers.33.mlp.experts.down_proj
+      - model.layers.34.mlp.experts.gate_up_proj
+      - model.layers.34.mlp.experts.down_proj
+      - model.layers.35.mlp.experts.gate_up_proj
+      - model.layers.35.mlp.experts.down_proj
+      - model.layers.36.mlp.experts.gate_up_proj
+      - model.layers.36.mlp.experts.down_proj
+      - model.layers.37.mlp.experts.gate_up_proj
+      - model.layers.37.mlp.experts.down_proj
+      - model.layers.38.mlp.experts.gate_up_proj
+      - model.layers.38.mlp.experts.down_proj
+      - model.layers.39.mlp.experts.gate_up_proj
+      - model.layers.39.mlp.experts.down_proj
+      - model.layers.40.mlp.experts.gate_up_proj
+      - model.layers.40.mlp.experts.down_proj
+      - model.layers.41.mlp.experts.gate_up_proj
+      - model.layers.41.mlp.experts.down_proj
+      - model.layers.42.mlp.experts.gate_up_proj
+      - model.layers.42.mlp.experts.down_proj
+      - model.layers.43.mlp.experts.gate_up_proj
+      - model.layers.43.mlp.experts.down_proj
+      - model.layers.44.mlp.experts.gate_up_proj
+      - model.layers.44.mlp.experts.down_proj
+      - model.layers.45.mlp.experts.gate_up_proj
+      - model.layers.45.mlp.experts.down_proj
+      - model.layers.46.mlp.experts.gate_up_proj
+      - model.layers.46.mlp.experts.down_proj
+      - model.layers.47.mlp.experts.gate_up_proj
+      - model.layers.47.mlp.experts.down_proj
+
+distributed:
+  rollout_workers: 4
+  rollout_gpus_per_worker: 2
+  judge_replicas: 8
+  update_nodes: 2
+  gpus_per_node: 8
+  zero_stage: 3
+  offload_optimizer_device: none
+  offload_param_device: none
+
+# account / partition / qos are optional; when absent, rl/submit.py takes them from SLURM_ACCOUNT /
+# SLURM_PARTITION / SLURM_QOS (unset = cluster defaults).
+slurm:
+  no_requeue: true
+  prepare_gpus_per_node: 2
+  prepare_time: "01:00:00"
+  rollout_time: "48:00:00"
+  update_time: "24:00:00"
+
+evaluation:
+  sbatch_script: null
+  nodes: 1
+  time: "08:00:00"
+
+promotion:
+  baseline_metrics: null

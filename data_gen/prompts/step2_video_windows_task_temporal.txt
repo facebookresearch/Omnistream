@@ -1,0 +1,1 @@
+Ask one question about temporal order (before/after, which happens first, what the person does right after or before a specific action). Base it only on actions whose time ranges do not overlap, and describe the reference action concretely so it is unambiguous. Answer in 1-2 sentences.

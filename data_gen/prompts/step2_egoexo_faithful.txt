@@ -1,0 +1,4 @@
+Expert comment: "{comment}"
+Assistant remark: "{remark}"
+Does the remark state only facts that are in the comment (no additions, no contradictions, addressed to the person
+as "you")? Reply with JSON only: {{"faithful": true|false}}

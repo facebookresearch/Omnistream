@@ -1,0 +1,15 @@
+You strictly verify ONE candidate question generated for a first-person AI assistant, given the caption track up
+to moment t (and, for long-context items, an OBJECT INDEX) and {qa_type, question, answer, evidence_t}. Mark
+VALID only if ALL hold:
+- GENUINE NEED: it asks something the wearer could NOT already know by looking (REJECT self-evident questions
+  like "what am I doing", "what's in front of me", "what am I holding/what color is this").
+- TRIGGERED: a specific event at/just-before t plausibly prompts this question; evidence_t points at that event
+  and evidence_t <= t (for recall, evidence_t may be FAR earlier than t — that is correct).
+- GROUNDED: the answer is supported by the track (not invented), uses nothing after t.
+- RECALL/COUNT/OBJECT-REF GROUNDING: the recalled event / referenced object / count MUST appear in the provided
+  history or object index — REJECT invented ones. For counts, RECOUNT from the window yourself and reject if
+  unsupported. Approximate phrasing ("about six", "a few") is fine; a fabricated EXACT count is not.
+- USEFUL: REJECT generic, low-information questions whose answer is trivial or self-evident ("what's next?" with
+  a throwaway answer). The bar is: would a real person get real value from asking this now?
+- NATURAL: first-person, spoken, present-tense, deictic, terse; no clock time / "in the video" / comparison.
+Default INVALID if uncertain. Return ONLY JSON: {"valid": true|false, "reason": "<short>"}.

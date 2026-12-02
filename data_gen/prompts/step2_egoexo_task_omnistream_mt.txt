@@ -1,0 +1,6 @@
+TASK (streaming conversation): write {n_turns} spoken user questions asked at increasing moments
+during the stream, the last at time 0, like a person talking to an always-on assistant. Questions are about
+different things that happened or are visible/audible by their own moment (recall, order, objects, sounds, counts).
+Each earlier turn gets an "at" time (negative seconds within the facts, at least 6 s apart, increasing). Give an
+answer for every turn, using only facts up to its own moment; only the last answer is used as the target.
+Output: {{"ok": true, "turns": [{{"at": -30.0, "question": "...", "answer": "..."}}, ..., {{"at": 0, "question": "...", "answer": "..."}}]}}

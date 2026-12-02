@@ -1,0 +1,92 @@
+# Cross-tokenizer-pipeline GRPO for Nemotron (paper row "VSFT + GRPO" = cycle 3).
+# Student = Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16 in INSTRUCT mode + the Nemotron VSFT adapter
+# (model.sft_checkpoint), initialised like opd_nemotron.yaml (same sft_checkpoint / initial_merged_dir / lora).
+# Recipe = the Qwen3-Omni GRPO recipe (grpo_qwen3_omni.yaml): its prompt partitions (cycle N = <its output_root>/prompts/
+# train_cycle_N.jsonl, 883 prompts in cycle 1), 6 candidates per prompt sampled at T 0.8 / top_p 0.95 / top_k 20,
+# reward = rl/rewards/judge.py (exact/option/speaker rules, rubric fraction, reference-anchored gpt-oss answer quality,
+# length guard) judged by gpt-oss-20b (the grader server, rl/rewards/score_xtok.py), group-normalised
+# advantages with zero-variance groups skipped, clipped PPO surrogate (clip 0.2) + 0.005 x k3 KL to the SFT adapter,
+# LR 5e-5 cosine with 5% warmup, effective batch 32, 78 optimizer steps per cycle (epochs 2 lets a cycle reach 78 steps
+# when it has fewer usable groups).
+# Machinery = cross-tokenizer OPD (rl/nemotron/rollouts.py vLLM on the merged policy with the evaluation's instruct
+# requests, HF+PEFT update rl/nemotron/train.py on 4 ranks x 2 GPUs, PPO ratio against HF cycle-start log-probs)
+# with the teacher replaced by the group-relative grader reward (rl/grpo_xtok.py).
+# max_new_tokens 256 = the Nemotron evaluation cap.
+# Run one cycle per job: `python -m rl.run --config <this file> --cycle N` (rl/slurm/grpo_xtok_cycle_1node.sbatch ->
+# rl/slurm/run_grpo_cycle_in_alloc.sh).
+schema_version: 1
+name: nemotron_grpo
+seed: 1337
+
+model:
+  family: nemotron_omni
+  base_path: ${OMNISTREAM_STORAGE}/models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16
+  # The Nemotron VSFT LoRA checkpoint (a checkpoint-N dir written by `python -m sft.train --config
+  # configs/sft/vsft_nemotron.yaml`); point this and student.initial_merged_dir (its merged copy) at your run.
+  sft_checkpoint: ${OMNISTREAM_WORKSPACE}/adapters/vsft_nemotron
+  reference_mode: adapter
+
+student:
+  initial_merged_dir: ${OMNISTREAM_WORKSPACE}/merged/vsft_nemotron
+  fps: 2.0
+  max_frames: 45
+  max_sequence_length: 16384
+  stop_token_ids: [2, 11]
+
+data:
+  max_sequence_length: 16384
+
+rollout:
+  candidates: 6
+  temperature: 0.8
+  top_p: 0.95
+  top_k: 20
+  max_new_tokens: 256
+
+reward:
+  length_guard:
+    ratio: 0.6
+    factor: 0.5
+  rubric:
+    version: 1
+
+judge:
+  model_path: ${OMNISTREAM_STORAGE}/models/gpt-oss-20b
+  served_model: gptoss
+  version: gpt-oss-20b-answer-quality-v5-reference-anchored+rubric-v1
+  backend: openai_http_judge_b
+  reasoning_effort: low
+  temperature: 0.0
+  max_tokens: 1024
+  max_model_len: 8192
+  retries: 3
+  timeout_seconds: 600
+
+train:
+  clip_epsilon: 0.2
+  kl_coefficient: 0.005
+  learning_rate: 5.0e-5
+  weight_decay: 0.0
+  warmup_ratio: 0.05
+  epochs: 2
+  max_steps: 78
+  bf16: true
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+  effective_batch_size: 32
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.0
+    targets: [attn, experts, shared, mamba]
+
+# Read by the reused OPD trainer: PPO-ratio old log-probs = HF cycle-start policy (absorbs vLLM-merged vs HF kernels).
+opd:
+  advantage_clip: 5.0
+  ratio_old: hf_initial
+
+distributed:
+  rollout_gpus_per_server: 1
+  update_gpus_per_rank: 2
+  update_nodes: 1
+  gpus_per_node: 8

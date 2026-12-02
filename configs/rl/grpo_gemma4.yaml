@@ -1,0 +1,87 @@
+# Cross-tokenizer-pipeline GRPO for Gemma-4-E4B-it (paper row "VSFT + GRPO" = cycle 2).
+# Student = Gemma-4-E4B-it + the Gemma VSFT adapter (model.sft_checkpoint; LoRA r16/alpha32 on language-model
+# q/k/v/o/gate/up/down).
+# Recipe = the Qwen3-Omni GRPO recipe (grpo_qwen3_omni.yaml): its prompt partitions (cycle N = <its output_root>/prompts/
+# train_cycle_N.jsonl, 883 prompts in cycle 1), 6 candidates per prompt sampled at T 0.8 / top_p 0.95 / top_k 20,
+# reward = rl/rewards/judge.py judged by gpt-oss-20b (the grader server, rl/rewards/score_xtok.py), group-normalised
+# advantages with zero-variance groups skipped, clipped surrogate (clip 0.2) + 0.005 x k3 KL to the SFT adapter, LR 5e-5
+# cosine with 5% warmup, effective batch 32, 78 optimizer steps per cycle (epochs 2 lets a cycle reach 78 steps when
+# it has fewer usable groups).
+# Machinery = cross-tokenizer Gemma OPD (rl/gemma4/rollouts.py HF batch-1 sampling on the evaluation route, 8 x 1 GPU;
+# rl/gemma4/train.py 8 single-GPU ranks, PPO ratio against the sampler's unwarped log-probs) with the teacher replaced
+# by the group-relative grader reward (rl/grpo_xtok.py). max_new_tokens 256 = the Gemma evaluation cap.
+# Run one cycle per job: `python -m rl.run --config <this file> --cycle N` (rl/slurm/grpo_xtok_cycle_1node.sbatch ->
+# rl/slurm/run_grpo_cycle_in_alloc.sh).
+schema_version: 1
+name: gemma4_grpo
+seed: 1337
+
+model:
+  family: gemma4
+  base_path: ${OMNISTREAM_STORAGE}/models/gemma-4-E4B-it
+  # The Gemma VSFT LoRA adapter; point this at your run.
+  sft_checkpoint: ${OMNISTREAM_WORKSPACE}/adapters/vsft_gemma4
+  reference_mode: adapter
+  attn_implementation: sdpa
+
+student:
+  max_frames: 45
+  min_frames: 8
+  max_sequence_length: 16384
+  stop_token_ids: [1, 106, 50]
+
+data:
+  max_sequence_length: 16384
+
+rollout:
+  candidates: 6
+  temperature: 0.8
+  top_p: 0.95
+  top_k: 20
+  max_new_tokens: 256
+
+reward:
+  length_guard:
+    ratio: 0.6
+    factor: 0.5
+  rubric:
+    version: 1
+
+judge:
+  model_path: ${OMNISTREAM_STORAGE}/models/gpt-oss-20b
+  served_model: gptoss
+  version: gpt-oss-20b-answer-quality-v5-reference-anchored+rubric-v1
+  backend: openai_http_judge_b
+  reasoning_effort: low
+  temperature: 0.0
+  max_tokens: 1024
+  max_model_len: 8192
+  retries: 3
+  timeout_seconds: 600
+
+train:
+  clip_epsilon: 0.2
+  kl_coefficient: 0.005
+  learning_rate: 5.0e-5
+  weight_decay: 0.0
+  warmup_ratio: 0.05
+  epochs: 2
+  max_steps: 78
+  bf16: true
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+  effective_batch_size: 32
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.0
+    target_modules: '^model\.language_model\.layers\.[0-9]+\.(self_attn\.(q|k|v|o)_proj|mlp\.(gate|up|down)_proj)$'
+
+# Read by the reused OPD trainer (advantage_clip is unused by GRPO advantages).
+opd:
+  advantage_clip: 5.0
+
+distributed:
+  rollout_gpus_per_worker: 1
+  update_nodes: 1
+  gpus_per_node: 8

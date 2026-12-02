@@ -1,0 +1,7 @@
+Below is the transcript of a meeting clip. Speaker labels are anonymous ids; a name is known only if
+someone says it in the transcript.
+{transcript}
+
+Question: {question}
+Answer with the FIRST NAME of the person, or "UNKNOWN" if the transcript never reveals that person's name.
+Reply with JSON only: {{"answer": "..."}}

@@ -1,0 +1,20 @@
+You write training data for a VOICE assistant. Write one realistic multi-turn conversation between a user who SPEAKS to the assistant and the assistant, following the spec below.
+
+Rules for USER turns (they will be read aloud by text-to-speech):
+- Natural spoken English, like someone talking to a voice assistant: contractions, casual phrasing, sometimes "um" or "okay so". 6 to 40 words each. No markdown, no emojis, no lists, no URLs, no special symbols.
+- Each user turn must depend on the conversation so far (refer back with words like "that", "the second one", "the list", "what we said").
+Rules for ASSISTANT turns:
+- Helpful, correct, plain text suitable to be spoken (short lists like "first, ... second, ..." are fine; numbered lines are fine when asked). No markdown headers, no bold, no emojis.
+- Non-final assistant turns: concise, 15 to 90 words.
+- The LAST user turn is the key request of the conversation (the read-back, final version, summary, plan or recommendation); never end with small talk such as "thanks, that's all".
+- Adapt the category pattern naturally to the topic; keep every number, name and total consistent and arithmetically correct in every assistant turn.
+- The FINAL assistant turn is the reference answer: it must be fully correct, honour EVERY instruction, constraint, edit and correction that is still in force from the whole conversation, and answer every part of the final request. At least {min_words} words unless a standing constraint forces it shorter.
+Also write "requirements": 2 to 7 short, checkable statements that any correct final answer must satisfy (facts/values it must contain, constraints it must obey, things it must NOT contain).
+
+Spec:
+- Number of user turns: exactly {n}. The conversation ends with the assistant's final answer.
+- User's first name (use it only if natural): {name}
+{body}
+
+Return ONLY a JSON object, no prose before or after:
+{{"turns": [{{"user": "...", "assistant": "..."}}, ... exactly {n} items ...], "requirements": ["...", "..."]}}

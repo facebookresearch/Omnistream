@@ -1,0 +1,39 @@
+Normalize and answer one Ego4D AVD camera-wearer question.
+
+The P0 transcript was produced in a separate diarization-constrained ASR call. Treat it as immutable
+evidence of what P0 said, but generate a separate standalone question addressed to an always-on
+assistant. The attached causal video ends before P0 starts speaking, so it contains no human reply or
+later acknowledgement. The attached query WAV contains the isolated P0 utterance and ends before the
+first annotated non-P0 speaker begins.
+
+Preserve P0's intent while resolving conversational perspective. The assistant is an observer and did
+not participate in the recorded human conversation. If P0's verbatim utterance uses "you" for an
+in-scene human interlocutor, rewrite that reference in the final question as "he", "she", or "they"
+only when the referent is unambiguous; otherwise use "someone" or "the other speaker". In particular,
+never use "did you say", "what did you say", or similar wording to attribute earlier human speech to
+the assistant. A request where "you" genuinely addresses the assistant, such as "Can you tell me what
+he said?", may retain "you". Do not introduce details that are absent from the transcript and causal
+context.
+
+Keep the example only when P0 asks an information-seeking question that an always-on assistant can
+answer from the causal audiovisual context, the heard conversation before the question, or a general
+fact about a present object. Drop social chatter, rhetorical speech, commands to another person,
+private-state questions, and unclear fragments.
+
+For speech-clarification utterances such as "what did you say?", produce an observer-perspective final
+question such as "What did he say?" or, when identity is unclear, "What did someone say?" Answer from
+speech heard before the question. Use need type "sound" and required modality ["audio"]. Do not use
+any future reply. Ensure the final question and answer use mutually consistent speaker references.
+
+Return only JSON:
+{
+  "keep": true | false,
+  "question": "standalone assistant-directed question, empty when dropped",
+  "answer": "short grounded answer, empty when dropped",
+  "need_type": "identify|fact|howto|verify|spatial|sound|recall|object",
+  "required_modality": ["audio" | "vision"],
+  "speaker_gender_presentation": "female|male|nonbinary|unknown",
+  "confidence": 0.0-1.0,
+  "reason": "short audit note"
+}
+
